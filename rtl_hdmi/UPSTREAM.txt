@@ -1,0 +1,2 @@
+517e21413d90affef34584c535e366be85a6b4cb
+From https://github.com/hdl-util/hdmi src/ (MIT OR Apache-2.0, Sameer Puri). Local change: clk_audio replaced by a 48 kHz enable on clk_pixel (packet_picker, audio_clock_regeneration_packet); hdmi_core.sv derived from hdmi.sv without the serializer.

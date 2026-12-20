@@ -1,0 +1,54 @@
+// 1280x720p60 CEA-861 timing, 2 pixels per clock (clk = 37.125 MHz).
+// Outputs the pixel-pair position for the *current* cycle. Consumers that need
+// N cycles of latency must delay hs/vs/de themselves.
+module video_timing_2ppc #(
+  parameter int H_ACTIVE = 1280,
+  parameter int H_FP     = 110,
+  parameter int H_SYNC   = 40,
+  parameter int H_BP     = 220,
+  parameter int V_ACTIVE = 720,
+  parameter int V_FP     = 5,
+  parameter int V_SYNC   = 5,
+  parameter int V_BP     = 20,
+  parameter bit HS_POS   = 1,
+  parameter bit VS_POS   = 1
+) (
+  input  logic        clk,
+  input  logic        rst,
+  output logic [10:0] x,       // x of first pixel in the pair (even), valid when de
+  output logic [10:0] y,
+  output logic        de,
+  output logic        hs,
+  output logic        vs,
+  output logic        frame_start  // one pulse at first active pair of the frame
+);
+  localparam int H_TOTAL = H_ACTIVE + H_FP + H_SYNC + H_BP;
+  localparam int V_TOTAL = V_ACTIVE + V_FP + V_SYNC + V_BP;
+
+  logic [10:0] hc;  // in pixels, steps of 2
+  logic [10:0] vc;
+
+  always_ff @(posedge clk) begin
+    if (rst) begin
+      hc <= '0;
+      vc <= '0;
+    end else begin
+      if (hc == H_TOTAL - 2) begin
+        hc <= '0;
+        vc <= (vc == V_TOTAL - 1) ? '0 : vc + 1'b1;
+      end else begin
+        hc <= hc + 11'd2;
+      end
+    end
+  end
+
+  always_ff @(posedge clk) begin
+    x  <= hc;
+    y  <= vc;
+    de <= (hc < H_ACTIVE) && (vc < V_ACTIVE);
+    hs <= ((hc >= H_ACTIVE + H_FP) && (hc < H_ACTIVE + H_FP + H_SYNC)) ? HS_POS : ~HS_POS;
+    // vsync aligned to the line start of horizontal timing (progressive)
+    vs <= ((vc >= V_ACTIVE + V_FP) && (vc < V_ACTIVE + V_FP + V_SYNC)) ? VS_POS : ~VS_POS;
+    frame_start <= (hc == 0) && (vc == 0);
+  end
+endmodule

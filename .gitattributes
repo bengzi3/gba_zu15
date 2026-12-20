@@ -1,0 +1,6 @@
+# Files executed or parsed on Linux/WSL must keep LF line endings
+*.sh text eol=lf
+*.fragment text eol=lf
+*.dts text eol=lf
+*.cmd text eol=lf
+linux/rootfs/init text eol=lf

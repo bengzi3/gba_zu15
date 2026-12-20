@@ -1,0 +1,2 @@
+93790a023395bbd90e5eaf4dfb2cb5910afd55f5 Wed Jul 22 07:10:54 2026 +0200
+Source: https://github.com/MiSTer-devel/GBA_MiSTer rtl/ (GPL-2.0). Local changes: SyncRamDualByteEnable.vhd -> XPM TDP RAM; SyncRamDual.vhd and SyncRamDualNotPow2.vhd -> two-process TDP template (Vivado BRAM inference).

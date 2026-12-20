@@ -1,0 +1,30 @@
+#!/bin/sh
+# GBA console init (busybox initramfs)
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null
+mkdir -p /dev/pts /tmp /mnt/sd /mnt/usb /run
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /tmp
+hostname gba-zu15
+echo "== GBA console =="
+
+# give USB / SD a moment to enumerate, then look for game media (read-only:
+# the SD card may be the vendor boot card; saves go to a writable USB stick or /tmp)
+sleep 3
+for dev in /dev/mmcblk0p1 /dev/mmcblk0 ; do
+  [ -b "$dev" ] && mount -o ro "$dev" /mnt/sd 2>/dev/null && break
+done
+# a card prepared for this console has a gba/ folder: allow saves there
+[ -d /mnt/sd/gba ] && mount -o remount,rw,sync /mnt/sd
+for dev in /dev/sda1 /dev/sda ; do
+  [ -b "$dev" ] && mount -t vfat -o rw,sync "$dev" /mnt/usb 2>/dev/null && break
+done
+
+# start the emulator front-end in the background; it picks the ROM itself
+if [ -x /usr/bin/gbactl ]; then
+  /usr/bin/gbactl --auto > /tmp/gbactl.log 2>&1 &
+fi
+
+# serial console shell
+exec /bin/sh -l </dev/ttyPS0 >/dev/ttyPS0 2>&1

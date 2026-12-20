@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" color="#3a3a3a" viewBox="0 0 1080 730" role="img" aria-label="Detailed architecture of PS, PL and board"><style>
+text{font-family:"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;fill:#141414}
+.t2{fill:#5c5c5c}.sm{font-size:11px}.md{font-size:13px}.lg{font-size:15px;font-weight:700}
+.bx{fill:#fff;stroke:#3a3a3a;stroke-width:1.2}.bx2{fill:#f2f5f3;stroke:#3a3a3a;stroke-width:1.2}
+.acc{fill:#b8f5d0;stroke:#3a3a3a;stroke-width:1.2}.zone{fill:none;stroke:#8a8a8a;stroke-width:1;stroke-dasharray:5 4}
+.zonefill{fill:#f4f6f5;stroke:rgba(11,11,11,.14)}.ln{stroke:#3a3a3a;stroke-width:1.4;fill:none}
+.lnhi{stroke:#1f8f55;stroke-width:2.2;fill:none}.dash{stroke:#8a8a8a;stroke-width:1.3;fill:none;stroke-dasharray:4 3}
+.accink{fill:#0b5a33}.hiink{fill:#1f8f55}.gridl{stroke:#e4e4e4;stroke-width:1.5;stroke-dasharray:2 3}
+.zh{display:none}</style><rect width="1080" height="730" fill="#ffffff"/><title class="zh">详细架构</title><defs><marker id="ah_arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect class="zone" x="10" y="10" width="250" height="706" rx="12"/>
+<text class="lg zh" x="24" y="36">PS（Cortex-A53）</text>
+<text class="lg en" x="24" y="36">PS (Cortex-A53)</text>
+<rect class="zone" x="290" y="10" width="558" height="706" rx="12"/>
+<text class="lg zh" x="304" y="36">PL（可编程逻辑）</text>
+<text class="lg en" x="304" y="36">PL (programmable logic)</text>
+<rect class="zone" x="878" y="10" width="192" height="706" rx="12"/>
+<text class="lg zh" x="892" y="36">FMC 子板 / 底板</text>
+<text class="lg en" x="892" y="36">FMC card / carrier</text>
+<rect class="bx" x="24" y="64" width="222" height="70" rx="8"/>
+<text class="md" x="135.0" y="87.2" text-anchor="middle">Linux 6.6 + busybox</text>
+<text class="sm t2" x="135.0" y="103.2" text-anchor="middle">initramfs · devtmpfs · evdev</text>
+<text class="sm t2 zh" x="135.0" y="119.2" text-anchor="middle">/dev/mem 映射 PL 与 ROM</text>
+<text class="sm t2 en" x="135.0" y="119.2" text-anchor="middle">/dev/mem maps PL and ROM</text>
+<rect class="acc" x="24" y="150" width="222" height="90" rx="8"/>
+<text class="md accink" x="135.0" y="175.2" text-anchor="middle">gbactl</text>
+<text class="sm accink zh" x="135.0" y="191.2" text-anchor="middle">游戏列表 / 游戏内菜单</text>
+<text class="sm accink en" x="135.0" y="191.2" text-anchor="middle">game list / in-game menu</text>
+<text class="sm accink zh" x="135.0" y="207.2" text-anchor="middle">载入和写回 ROM、BIOS、存档</text>
+<text class="sm accink en" x="135.0" y="207.2" text-anchor="middle">loads ROM, BIOS, saves</text>
+<text class="sm accink zh" x="135.0" y="223.2" text-anchor="middle">手柄 → 按键寄存器</text>
+<text class="sm accink en" x="135.0" y="223.2" text-anchor="middle">pad → key register</text>
+<rect class="bx" x="24" y="256" width="106" height="58" rx="8"/>
+<text class="md" x="77.0" y="281.2" text-anchor="middle">USB DWC3</text>
+<text class="sm t2 zh" x="77.0" y="297.2" text-anchor="middle">GL3523 → 手柄</text>
+<text class="sm t2 en" x="77.0" y="297.2" text-anchor="middle">GL3523 → pad</text>
+<rect class="bx" x="140" y="256" width="106" height="58" rx="8"/>
+<text class="md" x="193.0" y="281.2" text-anchor="middle">SDHCI</text>
+<text class="sm t2" x="193.0" y="297.2" text-anchor="middle">FAT · gba/</text>
+<rect class="bx" x="24" y="330" width="222" height="70" rx="8"/>
+<text class="md" x="135.0" y="353.2" text-anchor="middle">DDR4 4 GB</text>
+<text class="sm t2 zh" x="135.0" y="369.2" text-anchor="middle">保留区 0x6000_0000 起 32 MB</text>
+<text class="sm t2 en" x="135.0" y="369.2" text-anchor="middle">32 MB reserved @ 0x6000_0000</text>
+<text class="sm t2 zh" x="135.0" y="385.2" text-anchor="middle">= GBA 卡带 ROM</text>
+<text class="sm t2 en" x="135.0" y="385.2" text-anchor="middle">= GBA cartridge ROM</text>
+<rect class="bx" x="24" y="416" width="106" height="50" rx="8"/>
+<text class="md" x="77.0" y="437.2" text-anchor="middle">UART0</text>
+<text class="sm t2 zh" x="77.0" y="453.2" text-anchor="middle">串口 COM8</text>
+<text class="sm t2 en" x="77.0" y="453.2" text-anchor="middle">console COM8</text>
+<rect class="bx" x="140" y="416" width="106" height="50" rx="8"/>
+<text class="md" x="193.0" y="437.2" text-anchor="middle">MIO GPIO</text>
+<text class="sm t2 zh" x="193.0" y="453.2" text-anchor="middle">PS 四颗灯</text>
+<text class="sm t2 en" x="193.0" y="453.2" text-anchor="middle">4 PS LEDs</text>
+<rect class="bx2" x="24" y="482" width="222" height="76" rx="8"/>
+<text class="md zh" x="135.0" y="508.2" text-anchor="middle">AXI 端口</text>
+<text class="md en" x="135.0" y="508.2" text-anchor="middle">AXI ports</text>
+<text class="sm t2 zh" x="135.0" y="524.2" text-anchor="middle">HPM0_FPD 32 位：控制</text>
+<text class="sm t2 en" x="135.0" y="524.2" text-anchor="middle">HPM0_FPD 32-bit: control</text>
+<text class="sm t2 zh" x="135.0" y="540.2" text-anchor="middle">HP0_FPD 64 位：读 ROM</text>
+<text class="sm t2 en" x="135.0" y="540.2" text-anchor="middle">HP0_FPD 64-bit: ROM reads</text>
+<rect class="bx" x="304" y="64" width="180" height="104" rx="8"/>
+<text class="md zh" x="394.0" y="88.2" text-anchor="middle">axil_slave + 寄存器</text>
+<text class="md en" x="394.0" y="88.2" text-anchor="middle">axil_slave + registers</text>
+<text class="sm t2 zh" x="394.0" y="104.2" text-anchor="middle">0x00000 控制 / 状态</text>
+<text class="sm t2 en" x="394.0" y="104.2" text-anchor="middle">0x00000 control / status</text>
+<text class="sm t2 zh" x="394.0" y="120.2" text-anchor="middle">0x40000 回环截图</text>
+<text class="sm t2 en" x="394.0" y="120.2" text-anchor="middle">0x40000 loopback capture</text>
+<text class="sm t2 zh" x="394.0" y="136.2" text-anchor="middle">0x80000 存档窗口</text>
+<text class="sm t2 en" x="394.0" y="136.2" text-anchor="middle">0x80000 save window</text>
+<text class="sm t2 zh" x="394.0" y="152.2" text-anchor="middle">0xC0000 菜单帧存</text>
+<text class="sm t2 en" x="394.0" y="152.2" text-anchor="middle">0xC0000 menu framebuffer</text>
+<rect class="acc" x="304" y="196" width="180" height="150" rx="8"/>
+<text class="lg accink" x="394.0" y="235.8" text-anchor="middle">gba_system</text>
+<text class="sm accink" x="394.0" y="251.8" text-anchor="middle">MiSTer gba_top (VHDL)</text>
+<text class="sm accink zh" x="394.0" y="267.8" text-anchor="middle">ROM 读取器 → HP0</text>
+<text class="sm accink en" x="394.0" y="267.8" text-anchor="middle">ROM reader → HP0</text>
+<text class="sm accink" x="394.0" y="283.8" text-anchor="middle">WRAM 256 KB · URAM</text>
+<text class="sm accink zh" x="394.0" y="299.8" text-anchor="middle">存档 128 KB · BRAM</text>
+<text class="sm accink en" x="394.0" y="299.8" text-anchor="middle">saves 128 KB · BRAM</text>
+<text class="sm accink" x="394.0" y="315.8" text-anchor="middle">clk_gba 100.663 MHz</text>
+<rect class="bx" x="504" y="196" width="180" height="64" rx="8"/>
+<text class="md" x="594.0" y="216.2" text-anchor="middle">gba_video</text>
+<text class="sm t2 zh" x="594.0" y="232.2" text-anchor="middle">三缓冲 · 4 个存储体</text>
+<text class="sm t2 en" x="594.0" y="232.2" text-anchor="middle">triple buffer · 4 banks</text>
+<text class="sm t2 zh" x="594.0" y="248.2" text-anchor="middle">缩放 + 锐利双线性</text>
+<text class="sm t2 en" x="594.0" y="248.2" text-anchor="middle">scaler + sharp bilinear</text>
+<rect class="bx" x="504" y="276" width="180" height="56" rx="8"/>
+<text class="md zh" x="594.0" y="300.2" text-anchor="middle">菜单图层</text>
+<text class="md en" x="594.0" y="300.2" text-anchor="middle">Menu layer</text>
+<text class="sm t2 zh" x="594.0" y="316.2" text-anchor="middle">640×360×8 位 + 调色板</text>
+<text class="sm t2 en" x="594.0" y="316.2" text-anchor="middle">640×360×8 + palette</text>
+<rect class="bx" x="504" y="352" width="180" height="66" rx="8"/>
+<text class="md" x="594.0" y="381.2" text-anchor="middle">hdmi_core · 74.25 MHz</text>
+<text class="sm t2 zh" x="594.0" y="397.2" text-anchor="middle">TMDS · 数据岛 · 音频包</text>
+<text class="sm t2 en" x="594.0" y="397.2" text-anchor="middle">TMDS · data islands · audio</text>
+<rect class="bx" x="504" y="436" width="180" height="52" rx="8"/>
+<text class="md zh" x="594.0" y="458.2" text-anchor="middle">2:1 变速箱 FIFO</text>
+<text class="md en" x="594.0" y="458.2" text-anchor="middle">2:1 gearbox FIFO</text>
+<text class="sm t2 zh" x="594.0" y="474.2" text-anchor="middle">20 位 @ 37.125 MHz</text>
+<text class="sm t2 en" x="594.0" y="474.2" text-anchor="middle">20 bit @ 37.125 MHz</text>
+<rect class="acc" x="504" y="508" width="180" height="88" rx="8"/>
+<text class="md accink" x="594.0" y="540.2" text-anchor="middle">GTH × 4 · bank 228</text>
+<text class="sm accink zh" x="594.0" y="556.2" text-anchor="middle">TX：B · G · R · 时钟</text>
+<text class="sm accink en" x="594.0" y="556.2" text-anchor="middle">TX: B · G · R · clock</text>
+<text class="sm accink zh" x="594.0" y="572.2" text-anchor="middle">RX：回环 B · G · R</text>
+<text class="sm accink en" x="594.0" y="572.2" text-anchor="middle">RX: loopback B · G · R</text>
+<rect class="bx" x="704" y="64" width="130" height="64" rx="8"/>
+<text class="md" x="769.0" y="84.2" text-anchor="middle">board_io</text>
+<text class="sm t2 zh" x="769.0" y="100.2" text-anchor="middle">SYSMON · 风扇</text>
+<text class="sm t2 en" x="769.0" y="100.2" text-anchor="middle">SYSMON · fan</text>
+<text class="sm t2 zh" x="769.0" y="116.2" text-anchor="middle">LED · 按键</text>
+<text class="sm t2 en" x="769.0" y="116.2" text-anchor="middle">LEDs · keys</text>
+<rect class="bx" x="704" y="420" width="130" height="56" rx="8"/>
+<text class="md" x="769.0" y="444.2" text-anchor="middle">hdmi_init_seq</text>
+<text class="sm t2 zh" x="769.0" y="460.2" text-anchor="middle">182 条 I2C 命令</text>
+<text class="sm t2 en" x="769.0" y="460.2" text-anchor="middle">182 I2C commands</text>
+<rect class="bx" x="704" y="540" width="130" height="56" rx="8"/>
+<text class="md" x="769.0" y="564.2" text-anchor="middle">tmds_rx_check</text>
+<text class="sm t2 zh" x="769.0" y="580.2" text-anchor="middle">对齐 · 解码 · 校验</text>
+<text class="sm t2 en" x="769.0" y="580.2" text-anchor="middle">align · decode · sum</text>
+<rect class="bx" x="892" y="64" width="164" height="64" rx="8"/>
+<text class="md zh" x="974.0" y="92.2" text-anchor="middle">风扇 G11 · LED</text>
+<text class="md en" x="974.0" y="92.2" text-anchor="middle">Fan G11 · LEDs</text>
+<text class="sm t2 zh" x="974.0" y="108.2" text-anchor="middle">PL 按键 F16 / F15</text>
+<text class="sm t2 en" x="974.0" y="108.2" text-anchor="middle">PL keys F16 / F15</text>
+<rect class="bx" x="892" y="420" width="164" height="56" rx="8"/>
+<text class="md" x="974.0" y="444.2" text-anchor="middle">8T49N241</text>
+<text class="sm t2" x="974.0" y="460.2" text-anchor="middle">40 MHz → 148.5 MHz</text>
+<rect class="bx" x="892" y="592" width="164" height="56" rx="8"/>
+<text class="md" x="974.0" y="608.2" text-anchor="middle">SN65DP159</text>
+<text class="sm t2 zh" x="974.0" y="624.2" text-anchor="middle">重定时 → HDMI OUT</text>
+<text class="sm t2 en" x="974.0" y="624.2" text-anchor="middle">retimer → HDMI OUT</text>
+<text class="sm t2 zh" x="974.0" y="640.2" text-anchor="middle">同一条 I2C 总线配置</text>
+<text class="sm t2 en" x="974.0" y="640.2" text-anchor="middle">set up on the same I2C</text>
+<rect class="bx" x="892" y="660" width="164" height="48" rx="8"/>
+<text class="md" x="974.0" y="680.2" text-anchor="middle">HDMI IN</text>
+<text class="sm t2 zh" x="974.0" y="696.2" text-anchor="middle">回环线接入</text>
+<text class="sm t2 en" x="974.0" y="696.2" text-anchor="middle">loopback cable</text>
+<path class="ln" d="M246 180 L268 180 L268 110 L302 110" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="272" y="103">HPM0</text>
+<path class="lnhi" d="M304 300 L278 300 L278 365 L248 365" marker-end="url(#ah_arch)"/>
+<text class="sm hiink" x="282" y="340">HP0</text>
+<path class="ln" d="M394 168 L394 194" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M484 90 L694 90 L694 304 L686 304" marker-end="url(#ah_arch)"/>
+<text class="sm t2 zh" x="594" y="83" text-anchor="middle">菜单帧存</text>
+<text class="sm t2 en" x="594" y="83" text-anchor="middle">menu FB</text>
+<path class="ln" d="M484 228 L502 228" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 260 L594 274" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 332 L594 350" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 418 L594 434" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 488 L594 506" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M834 96 L890 96" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M834 448 L890 448" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="862" y="441" text-anchor="middle">I2C</text>
+<path class="ln" d="M974 476 L974 500 L694 500 L694 520 L686 520" marker-end="url(#ah_arch)"/>
+<text class="sm t2 zh" x="800" y="494" text-anchor="middle">参考时钟 148.5 MHz</text>
+<text class="sm t2 en" x="800" y="494" text-anchor="middle">refclk 148.5 MHz</text>
+<path class="ln" d="M684 560 L702 560" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M620 596 L620 620 L890 620" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="626" y="612">TX</text>
+<path class="ln" d="M892 684 L560 684 L560 598" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="566" y="676">RX</text></svg>

@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZU15EG 硬件 GBA 架构报告</title>
+<meta name="claude:search" content="一份中英双语的工程架构报告，介绍在 Zynq UltraScale+ ZU15EG 开发板的 PL 里用硬件实现 Game Boy Advance 的整套系统。页面用多张框图讲解系统结构、时钟域、存储、HDMI 视频音频通路、回环自检、启动流程、菜单软件、风扇与指示灯，并列出功能、资源占用和设计要点。类似芯片或 FPGA 项目的设计说明书。">
+<script>(function(){var r=document.documentElement,l=null;try{var t=localStorage.getItem("page-theme");if(t==="light"||t==="dark")r.setAttribute("data-theme",t);l=localStorage.getItem("page-lang");}catch(e){}
+if(l!=="zh"&&l!=="en")l="zh";r.setAttribute("data-lang",l);r.lang=l==="zh"?"zh-CN":"en";})();</script>
+<style>
+:root{color-scheme:light dark;--page:#ffffff;--surface:#ffffff;--band:#f4f6f5;--ink:#141414;--ink2:#5c5c5c;--ink3:#8a8a8a;--grid:#e4e4e4;--border:rgba(11,11,11,.14);--track:#efefef;--mint:#b8f5d0;--mint-ink:#0b5a33;--hi:#1f8f55;--code:#f3f4f4;--box:#ffffff;--box2:#f2f5f3;--line:#3a3a3a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--page:#0c0d0c;--surface:#151716;--band:#111312;--ink:#eeeeee;--ink2:#a3a3a3;--ink3:#7a7a7a;--grid:#2c2f2d;--border:rgba(255,255,255,.14);--track:#262826;--mint:#1d4a33;--mint-ink:#b8f5d0;--hi:#6fdc9d;--code:#1d201e;--box:#181a19;--box2:#1f2321;--line:#c8c8c8}}
+:root[data-theme="dark"]{color-scheme:dark;--page:#0c0d0c;--surface:#151716;--band:#111312;--ink:#eeeeee;--ink2:#a3a3a3;--ink3:#7a7a7a;--grid:#2c2f2d;--border:rgba(255,255,255,.14);--track:#262826;--mint:#1d4a33;--mint-ink:#b8f5d0;--hi:#6fdc9d;--code:#1d201e;--box:#181a19;--box2:#1f2321;--line:#c8c8c8}
+:root[data-theme="light"]{color-scheme:light}
+@media print{html:root,html:root[data-theme="dark"],html:root:not([data-theme="light"]){color-scheme:light;--page:#ffffff;--surface:#ffffff;--band:#f4f6f5;--ink:#141414;--ink2:#5c5c5c;--ink3:#8a8a8a;--grid:#e4e4e4;--border:rgba(11,11,11,.14);--track:#efefef;--mint:#b8f5d0;--mint-ink:#0b5a33;--hi:#1f8f55;--code:#f3f4f4;--box:#ffffff;--box2:#f2f5f3;--line:#3a3a3a}}
+:root:not([data-lang="en"]) .en{display:none!important}
+:root[data-lang="en"] .zh{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.65 "Inter","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);font-weight:700;margin-bottom:14px;text-wrap:balance}
+h3{font-size:18px;font-weight:700;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--hi)}
+code{font-family:"Cascadia Code",Consolas,"SFMono-Regular",monospace;font-size:.9em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5}
+ul{padding-left:1.2em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+section{padding:56px 0;border-top:1px solid var(--border)}
+section.band{background:var(--band)}
+.hero{position:relative;padding:64px 0 40px}
+.hero .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center}
+.lede{font-size:18px;color:var(--ink2);margin-top:14px}
+.field{background:var(--mint);color:var(--mint-ink);border-radius:14px;padding:22px 24px;margin-top:22px}
+.field b{font-family:"Space Grotesk","Segoe UI",system-ui,sans-serif;font-size:44px;line-height:1;display:block}
+.field span{font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.kpi{border-top:2px solid var(--ink);padding-top:8px}
+.kpi b{font-family:"Space Grotesk","Segoe UI",system-ui,sans-serif;font-size:26px;display:block}
+.kpi span{font-size:13px;color:var(--ink2)}
+.nav{position:sticky;top:0;z-index:5;background:var(--page);border-bottom:1px solid var(--border)}
+.nav .scroll{display:flex;gap:18px;overflow-x:auto;padding:12px 20px;max-width:1240px;margin:0 auto;font-size:14px;white-space:nowrap}
+.nav a{color:var(--ink2);text-decoration:none;flex:none}
+.nav a:hover{color:var(--ink)}
+@media(max-width:900px){.nav{position:static}}
+figure{margin:18px 0 8px}
+figure svg{width:100%;height:auto;display:block;color:var(--line)}
+figcaption{font-size:14px;color:var(--ink2);margin-top:8px;max-width:80ch}
+svg text{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;fill:var(--ink)}
+svg .t2{fill:var(--ink2)}
+svg .sm{font-size:11px}
+svg .md{font-size:13px}
+svg .lg{font-size:15px;font-weight:700}
+svg .bx{fill:var(--box);stroke:var(--line);stroke-width:1.2}
+svg .bx2{fill:var(--box2);stroke:var(--line);stroke-width:1.2}
+svg .acc{fill:var(--mint);stroke:var(--line);stroke-width:1.2}
+svg .zone{fill:none;stroke:var(--ink3);stroke-width:1;stroke-dasharray:5 4}
+svg .zonefill{fill:var(--band);stroke:var(--border);stroke-width:1}
+svg .ln{stroke:var(--line);stroke-width:1.4;fill:none;stroke-linejoin:round}
+svg .lnhi{stroke:var(--hi);stroke-width:2.2;fill:none;stroke-linejoin:round}
+svg .dash{stroke:var(--ink3);stroke-width:1.3;fill:none;stroke-dasharray:4 3}
+svg .accink{fill:var(--mint-ink)}
+svg .hiink{fill:var(--hi)}
+svg .gridl{stroke:var(--grid);stroke-width:1.5;stroke-dasharray:2 3}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{font-size:15px;color:var(--ink2);margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--ink2);font-weight:600;border-bottom:1px solid var(--ink3)}
+.xs{overflow-x:auto}
+.bars{display:grid;gap:9px;margin-top:10px;max-width:720px}
+.bar{display:grid;grid-template-columns:8em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.bar .track{height:14px;background:var(--track);border-radius:7px;overflow:hidden}
+.bar .fill{height:100%;background:var(--hi);border-radius:7px}
+.bar .v{color:var(--ink2);text-align:right}
+.lessons{display:grid;gap:12px;margin-top:10px}
+.lesson{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;border-bottom:1px solid var(--grid);padding-bottom:12px}
+.lesson b{display:block;margin-bottom:2px}
+.lesson .fix{color:var(--ink2);font-size:15px}
+footer{padding:28px 0 48px;color:var(--ink2);font-size:14px;border-top:1px solid var(--border)}
+@media(max-width:900px){.hero .grid,.two,.lesson{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.cards,.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-lzh);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2)}:root[data-lang="en"] .stack td::before{content:attr(data-len)}.stack td:empty{display:none}}
+.switches{position:absolute;top:10px;right:12px;z-index:10;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.seg{display:flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface);font-size:12px;line-height:1.5}
+.seg button{border:0;background:transparent;color:var(--ink2);padding:4px 10px;cursor:pointer;font:inherit;min-height:28px}
+.seg button[aria-pressed="true"]{background:var(--track);color:var(--ink);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--hi);outline-offset:-2px}
+@media print{.switches,.nav{display:none}section{break-inside:avoid-page}}
+</style>
+</head>
+<body>
+<div class="switches"><div class="seg" role="group" aria-label="Language"><button type="button" data-lang-choice="zh">中文</button><button type="button" data-lang-choice="en">English</button></div><div class="seg" role="group" aria-label="Theme"><button type="button" data-theme-choice="system"><span class="zh">跟随系统</span><span class="en">System</span></button><button type="button" data-theme-choice="light"><span class="zh">浅色</span><span class="en">Light</span></button><button type="button" data-theme-choice="dark"><span class="zh">深色</span><span class="en">Dark</span></button></div></div>
+<header class="hero"><div class="wrap grid"><div>
+<h1><span class="zh">在 ZU15EG 的 PL 里跑一台真正的 GBA</span><span class="en">A real GBA, built in the ZU15EG's programmable logic</span></h1>
+<p class="zh lede">CPU、图形、声音、DMA、定时器全部是逻辑电路，不是软件模拟。PS 上的 Linux 只负责菜单、手柄、SD 卡和存档，画面和声音经 GTH 收发器从 FMC 子板的 HDMI 输出，1280×720 或 1280×800。</p><p class="en lede">CPU, graphics, sound, DMA and timers are all logic circuits, not software emulation. Linux on the PS only handles the menu, the gamepad, the SD card and saves. Picture and sound leave through GTH transceivers to the FMC card's HDMI output at 1280×720 or 1280×800.</p>
+<div class="field"><b>8%</b><span class="zh">只用了 XCZU15EG 8% 的查找表：一整台 GBA、HDMI 发送与回环校验、菜单图层、温控风扇都放下了，还剩大量余量。</span><span class="en">of the XCZU15EG's LUTs. A whole GBA, the HDMI transmitter and loopback checker, the menu layer and fan control all fit, with plenty to spare.</span></div>
+<div class="kpis">
+<div class="kpi"><b>59.73</b><span><span class="zh">GBA 帧率 fps（核心时钟 100.663 MHz）</span><span class="en">GBA frames per second (core at 100.663 MHz)</span></span></div>
+<div class="kpi"><b>16:9 / 16:10</b><span><span class="zh">HDMI 720p 或 1280×800，含 48 kHz 立体声</span><span class="en">HDMI 720p or 1280×800 with 48 kHz stereo</span></span></div>
+<div class="kpi"><b>0</b><span><span class="zh">回环逐帧校验和差异位数</span><span class="en">bits differing in loopback checksums</span></span></div>
+<div class="kpi"><b>~10 s</b><span><span class="zh">从 SD 卡上电到游戏列表</span><span class="en">from power-on to the game list</span></span></div>
+</div></div>
+<figure><svg viewBox="0 0 680 470" role="img" aria-label="System overview: PS Linux loads ROMs and handles the pad; the GBA runs in the PL and reads the ROM from DDR; video leaves through GTH transceivers to the HDMI card"><title class="zh">系统总览</title><defs><marker id="ah_hero" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect class="zonefill" x="10" y="10" width="236" height="450" rx="12"/>
+<text class="lg" x="24" y="36">PS · Linux</text>
+<rect class="zonefill" x="290" y="10" width="240" height="450" rx="12"/>
+<text class="lg zh" x="304" y="36">PL · 硬件</text>
+<text class="lg en" x="304" y="36">PL · hardware</text>
+<rect class="zonefill" x="550" y="10" width="120" height="450" rx="12"/>
+<text class="lg zh" x="564" y="36">板卡 / FMC</text>
+<text class="lg en" x="564" y="36">Board / FMC</text>
+<rect class="bx" x="24" y="56" width="104" height="58" rx="8"/>
+<text class="md zh" x="76.0" y="81.2" text-anchor="middle">SD 卡</text>
+<text class="md en" x="76.0" y="81.2" text-anchor="middle">SD card</text>
+<text class="sm t2 zh" x="76.0" y="97.2" text-anchor="middle">gba/ 文件夹</text>
+<text class="sm t2 en" x="76.0" y="97.2" text-anchor="middle">gba/ folder</text>
+<rect class="bx" x="138" y="56" width="104" height="58" rx="8"/>
+<text class="md zh" x="190.0" y="81.2" text-anchor="middle">USB 手柄</text>
+<text class="md en" x="190.0" y="81.2" text-anchor="middle">USB pad</text>
+<text class="sm t2" x="190.0" y="97.2" text-anchor="middle">SN30 Pro</text>
+<rect class="acc" x="24" y="150" width="218" height="64" rx="8"/>
+<text class="md accink" x="133.0" y="178.2" text-anchor="middle">gbactl</text>
+<text class="sm accink zh" x="133.0" y="194.2" text-anchor="middle">菜单 · 按键 · 存档</text>
+<text class="sm accink en" x="133.0" y="194.2" text-anchor="middle">menu · input · saves</text>
+<rect class="bx" x="24" y="280" width="218" height="54" rx="8"/>
+<text class="md zh" x="133.0" y="303.2" text-anchor="middle">DDR4 ROM 窗口</text>
+<text class="md en" x="133.0" y="303.2" text-anchor="middle">DDR4 ROM window</text>
+<text class="sm t2" x="133.0" y="319.2" text-anchor="middle">0x6000_0000 · 32 MB</text>
+<text class="sm hiink zh" x="133" y="356" text-anchor="middle">PL 经 HP0 直接读 ROM</text>
+<text class="sm hiink en" x="133" y="356" text-anchor="middle">PL reads the ROM over HP0</text>
+<rect class="bx" x="304" y="56" width="212" height="58" rx="8"/>
+<text class="md zh" x="410.0" y="81.2" text-anchor="middle">寄存器 · 菜单图层</text>
+<text class="md en" x="410.0" y="81.2" text-anchor="middle">Registers · menu layer</text>
+<text class="sm t2" x="410.0" y="97.2" text-anchor="middle">AXI-Lite 0xA000_0000</text>
+<rect class="acc" x="304" y="150" width="212" height="84" rx="8"/>
+<text class="lg accink zh" x="410.0" y="180.8" text-anchor="middle">GBA 核心</text>
+<text class="lg accink en" x="410.0" y="180.8" text-anchor="middle">GBA core</text>
+<text class="sm accink" x="410.0" y="196.8" text-anchor="middle">ARM7TDMI · PPU · APU · DMA</text>
+<text class="sm accink" x="410.0" y="212.8" text-anchor="middle">100.663 MHz</text>
+<rect class="bx" x="304" y="262" width="212" height="56" rx="8"/>
+<text class="md zh" x="410.0" y="286.2" text-anchor="middle">帧存 → HDMI 编码</text>
+<text class="md en" x="410.0" y="286.2" text-anchor="middle">Frame buffer → HDMI</text>
+<text class="sm t2 zh" x="410.0" y="302.2" text-anchor="middle">缩放 · 音频数据岛</text>
+<text class="sm t2 en" x="410.0" y="302.2" text-anchor="middle">scaling · audio islands</text>
+<rect class="bx" x="304" y="346" width="212" height="46" rx="8"/>
+<text class="md" x="410.0" y="373.2" text-anchor="middle">GTH × 4 · 742.5 Mb/s</text>
+<rect class="bx" x="562" y="56" width="100" height="50" rx="8"/>
+<text class="md" x="612.0" y="77.2" text-anchor="middle">8T49N241</text>
+<text class="sm t2" x="612.0" y="93.2" text-anchor="middle">148.5 MHz</text>
+<rect class="bx" x="562" y="342" width="100" height="54" rx="8"/>
+<text class="md" x="612.0" y="365.2" text-anchor="middle">SN65DP159</text>
+<text class="sm t2 zh" x="612.0" y="381.2" text-anchor="middle">重定时</text>
+<text class="sm t2 en" x="612.0" y="381.2" text-anchor="middle">retimer</text>
+<rect class="acc" x="562" y="414" width="100" height="40" rx="8"/>
+<text class="md accink" x="612.0" y="438.2" text-anchor="middle">HDMI OUT</text>
+<path class="ln" d="M76 114 L76 148" marker-end="url(#ah_hero)"/>
+<path class="ln" d="M190 114 L190 148" marker-end="url(#ah_hero)"/>
+<path class="ln" d="M80 214 L80 278" marker-end="url(#ah_hero)"/>
+<text class="sm t2 zh" x="88" y="250">写入 ROM</text>
+<text class="sm t2 en" x="88" y="250">load ROM</text>
+<path class="ln" d="M242 170 L268 170 L268 85 L302 85" marker-end="url(#ah_hero)"/>
+<text class="sm t2" x="272" y="78">HPM0</text>
+<path class="lnhi" d="M304 215 L278 215 L278 307 L244 307" marker-end="url(#ah_hero)"/>
+<path class="ln" d="M410 114 L410 148" marker-end="url(#ah_hero)"/>
+<path class="ln" d="M410 234 L410 260" marker-end="url(#ah_hero)"/>
+<path class="ln" d="M410 318 L410 344" marker-end="url(#ah_hero)"/>
+<path class="ln" d="M562 81 L540 81 L540 356 L518 356" marker-end="url(#ah_hero)"/>
+<text class="sm t2 zh" x="546" y="220">参考时钟</text>
+<text class="sm t2 en" x="546" y="220">refclk</text>
+<path class="ln" d="M516 380 L560 380" marker-end="url(#ah_hero)"/>
+<path class="ln" d="M612 396 L612 412" marker-end="url(#ah_hero)"/></svg><figcaption><span class="zh">PS 只做“管家”，GBA 本身完全在 PL 里运行；ROM 放在 PS 的 DDR 里，由 PL 直接读取。</span><span class="en">The PS is only the housekeeper; the GBA runs entirely in the PL. The ROM sits in PS DDR and the PL reads it directly.</span></figcaption></figure>
+</div></header>
+<nav class="nav"><div class="scroll"><a href="#features"><span class="zh">功能</span><span class="en">Features</span></a><a href="#arch"><span class="zh">系统架构</span><span class="en">Architecture</span></a><a href="#clocks"><span class="zh">时钟域</span><span class="en">Clocks</span></a><a href="#memory"><span class="zh">GBA 与存储</span><span class="en">GBA & memory</span></a><a href="#video"><span class="zh">HDMI 通路</span><span class="en">HDMI path</span></a><a href="#loopback"><span class="zh">回环自检</span><span class="en">Loopback</span></a><a href="#software"><span class="zh">PS 软件</span><span class="en">PS software</span></a><a href="#boot"><span class="zh">启动流程</span><span class="en">Boot</span></a><a href="#board"><span class="zh">风扇与指示灯</span><span class="en">Fan & LEDs</span></a><a href="#lessons"><span class="zh">设计要点</span><span class="en">Lessons</span></a><a href="#resources"><span class="zh">资源与时序</span><span class="en">Resources</span></a><a href="#files"><span class="zh">目录与构建</span><span class="en">Files & build</span></a></div></nav>
+<section id="features"><div class="wrap">
+<h2><span class="zh">功能一览</span><span class="en">Features</span></h2>
+<p class="zh">上电后屏幕直接出现游戏列表，用手柄选游戏、玩、存档、退出，不需要电脑。</p><p class="en">Power on and the game list appears. Pick a game, play, save and quit with the gamepad; no PC needed.</p>
+<div class="cards">
+<div class="card"><h3><span class="zh">硬件 GBA</span><span class="en">Hardware GBA</span></h3><p><span class="zh">MiSTer 的 GBA 核心（GPL-2.0）移植到 Vivado，按 6 × 16.777216 MHz 运行，速度和真机一致；支持 SRAM / Flash / EEPROM 存档和实时时钟。</span><span class="en">The MiSTer GBA core (GPL-2.0) ported to Vivado, running at 6 × 16.777216 MHz so speed matches real hardware. SRAM, Flash and EEPROM saves and the real-time clock work.</span></p></div>
+<div class="card"><h3><span class="zh">HDMI 720p / 1280×800 + 音频</span><span class="en">HDMI 720p / 1280×800 + audio</span></h3><p><span class="zh">输出 1280×720（16:9）或 1280×800（16:10）可随时切换；GBA 画面可选原比例 4×、等比全屏、拉伸、填充，可加锐利双线性平滑；HDMI 数据岛里带 48 kHz 16 位立体声。</span><span class="en">Output 1280×720 (16:9) or 1280×800 (16:10), switchable at run time; the GBA picture can be sharp 4×, fit, stretched or filled, with optional sharp bilinear smoothing; 48 kHz 16-bit stereo rides in HDMI data islands.</span></p></div>
+<div class="card"><h3><span class="zh">选游戏菜单</span><span class="en">Game list</span></h3><p><span class="zh">PS 端画在 PL 菜单图层上的游戏列表，中文文件名（GNU Unifont 16 点阵），记住上次玩的游戏。</span><span class="en">Drawn by the PS on a PL menu layer. Chinese file names work (GNU Unifont 16-pixel glyphs), and the last game played is remembered.</span></p></div>
+<div class="card"><h3><span class="zh">游戏内菜单与设置</span><span class="en">In-game menu and settings</span></h3><p><span class="zh">HOME 或长按 SELECT+START：暂停游戏，叠加菜单，可继续、重新开始、快进、调音量、保存并退出。输出分辨率、画面、平滑、交换 A/B、风扇、语言在暂停菜单和游戏列表的设置面板（SELECT 或 HOME）里都能改。</span><span class="en">HOME, or hold SELECT+START: the game pauses under an overlay with resume, restart, fast-forward, volume and save & quit. Output, picture, smoothing, A/B swap, fan and language can be changed there and in the game list's settings panel (SELECT or HOME).</span></p></div>
+<div class="card"><h3><span class="zh">USB 手柄</span><span class="en">USB gamepad</span></h3><p><span class="zh">Linux evdev 读取，自动识别任天堂 / Xbox 布局，可一键交换 A/B；方向键、摇杆、肩键都支持，热插拔后重新扫描。Xbox 360 Windows 版无线接收器也能用。</span><span class="en">Read through Linux evdev, with Nintendo or Xbox face-button layout detected and a one-touch A/B swap. D-pad, stick and shoulders all work; hot-plug triggers a rescan. The Xbox 360 wireless receiver for Windows works too.</span></p></div>
+<div class="card"><h3><span class="zh">SD 卡游戏库</span><span class="en">SD card library</span></h3><p><span class="zh">ROM、同名 .sav、gba_bios.bin 放在 SD 卡 FAT 分区的 gba 文件夹；游戏写存档后 2 秒自动写回卡上。</span><span class="en">ROMs, matching .sav files and gba_bios.bin live in the gba folder of the card's FAT partition. Saves are written back 2 s after the game writes them.</span></p></div>
+<div class="card"><h3><span class="zh">独立启动</span><span class="en">Stand-alone boot</span></h3><p><span class="zh">BOOT.BIN（FSBL + PMU 固件 + 比特流 + ATF + U-Boot）放在 SD 卡，上电约 10 秒进菜单；原厂启动文件留有备份。</span><span class="en">BOOT.BIN (FSBL, PMU firmware, bitstream, ATF, U-Boot) sits on the SD card; about 10 s from power-on to the menu. The vendor's boot file is kept as a backup.</span></p></div>
+<div class="card"><h3><span class="zh">温控风扇与指示灯</span><span class="en">Fan control and LEDs</span></h3><p><span class="zh">PL 读片上温度，≥45°C 开、≤40°C 关；核心板三色灯、底板两颗 PL 灯和四颗 PS 灯都表示系统状态。</span><span class="en">The PL reads the die temperature: fan on at ≥45°C, off at ≤40°C. The three core-board LEDs, two PL LEDs and four PS LEDs all show system state.</span></p></div>
+<div class="card"><h3><span class="zh">可验证的 HDMI</span><span class="en">Verifiable HDMI</span></h3><p><span class="zh">HDMI 输出接回板上的 HDMI 输入时，PL 会解码收到的画面，逐帧和发送端比对校验和，还能截图读出。</span><span class="en">With HDMI OUT cabled back to HDMI IN, the PL decodes what it receives, compares per-frame checksums with the transmitter and can capture screenshots.</span></p></div>
+</div></div></section>
+<section id="arch" class="band"><div class="wrap">
+<h2><span class="zh">系统架构：PS 管事，PL 干活</span><span class="en">Architecture: the PS manages, the PL does the work</span></h2>
+<p class="zh">ZynqMP 被切成两半。<b>PL</b> 里是所有对时序敏感的东西：GBA 核心、帧存、HDMI 编码、收发器、I2C 初始化、温控。<b>PS</b> 上跑 Linux，只做 PL 不擅长或者没必要用硬件做的事：USB 主机协议栈、FAT 文件系统、菜单文字渲染、存档文件读写。两边通过两条 AXI 通道相连。</p><p class="en">The ZynqMP is split in two. The <b>PL</b> holds everything timing-critical: the GBA core, frame buffers, HDMI encoding, transceivers, I2C bring-up and fan control. The <b>PS</b> runs Linux and does only what hardware is bad at or doesn't need to do: the USB host stack, the FAT file system, menu text rendering and save files. Two AXI ports join them.</p>
+<figure><svg viewBox="0 0 1080 730" role="img" aria-label="Detailed architecture of PS, PL and board"><title class="zh">详细架构</title><defs><marker id="ah_arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect class="zone" x="10" y="10" width="250" height="706" rx="12"/>
+<text class="lg zh" x="24" y="36">PS（Cortex-A53）</text>
+<text class="lg en" x="24" y="36">PS (Cortex-A53)</text>
+<rect class="zone" x="290" y="10" width="558" height="706" rx="12"/>
+<text class="lg zh" x="304" y="36">PL（可编程逻辑）</text>
+<text class="lg en" x="304" y="36">PL (programmable logic)</text>
+<rect class="zone" x="878" y="10" width="192" height="706" rx="12"/>
+<text class="lg zh" x="892" y="36">FMC 子板 / 底板</text>
+<text class="lg en" x="892" y="36">FMC card / carrier</text>
+<rect class="bx" x="24" y="64" width="222" height="70" rx="8"/>
+<text class="md" x="135.0" y="87.2" text-anchor="middle">Linux 6.6 + busybox</text>
+<text class="sm t2" x="135.0" y="103.2" text-anchor="middle">initramfs · devtmpfs · evdev</text>
+<text class="sm t2 zh" x="135.0" y="119.2" text-anchor="middle">/dev/mem 映射 PL 与 ROM</text>
+<text class="sm t2 en" x="135.0" y="119.2" text-anchor="middle">/dev/mem maps PL and ROM</text>
+<rect class="acc" x="24" y="150" width="222" height="90" rx="8"/>
+<text class="md accink" x="135.0" y="175.2" text-anchor="middle">gbactl</text>
+<text class="sm accink zh" x="135.0" y="191.2" text-anchor="middle">游戏列表 / 游戏内菜单</text>
+<text class="sm accink en" x="135.0" y="191.2" text-anchor="middle">game list / in-game menu</text>
+<text class="sm accink zh" x="135.0" y="207.2" text-anchor="middle">载入和写回 ROM、BIOS、存档</text>
+<text class="sm accink en" x="135.0" y="207.2" text-anchor="middle">loads ROM, BIOS, saves</text>
+<text class="sm accink zh" x="135.0" y="223.2" text-anchor="middle">手柄 → 按键寄存器</text>
+<text class="sm accink en" x="135.0" y="223.2" text-anchor="middle">pad → key register</text>
+<rect class="bx" x="24" y="256" width="106" height="58" rx="8"/>
+<text class="md" x="77.0" y="281.2" text-anchor="middle">USB DWC3</text>
+<text class="sm t2 zh" x="77.0" y="297.2" text-anchor="middle">GL3523 → 手柄</text>
+<text class="sm t2 en" x="77.0" y="297.2" text-anchor="middle">GL3523 → pad</text>
+<rect class="bx" x="140" y="256" width="106" height="58" rx="8"/>
+<text class="md" x="193.0" y="281.2" text-anchor="middle">SDHCI</text>
+<text class="sm t2" x="193.0" y="297.2" text-anchor="middle">FAT · gba/</text>
+<rect class="bx" x="24" y="330" width="222" height="70" rx="8"/>
+<text class="md" x="135.0" y="353.2" text-anchor="middle">DDR4 4 GB</text>
+<text class="sm t2 zh" x="135.0" y="369.2" text-anchor="middle">保留区 0x6000_0000 起 32 MB</text>
+<text class="sm t2 en" x="135.0" y="369.2" text-anchor="middle">32 MB reserved @ 0x6000_0000</text>
+<text class="sm t2 zh" x="135.0" y="385.2" text-anchor="middle">= GBA 卡带 ROM</text>
+<text class="sm t2 en" x="135.0" y="385.2" text-anchor="middle">= GBA cartridge ROM</text>
+<rect class="bx" x="24" y="416" width="106" height="50" rx="8"/>
+<text class="md" x="77.0" y="437.2" text-anchor="middle">UART0</text>
+<text class="sm t2 zh" x="77.0" y="453.2" text-anchor="middle">串口 COM8</text>
+<text class="sm t2 en" x="77.0" y="453.2" text-anchor="middle">console COM8</text>
+<rect class="bx" x="140" y="416" width="106" height="50" rx="8"/>
+<text class="md" x="193.0" y="437.2" text-anchor="middle">MIO GPIO</text>
+<text class="sm t2 zh" x="193.0" y="453.2" text-anchor="middle">PS 四颗灯</text>
+<text class="sm t2 en" x="193.0" y="453.2" text-anchor="middle">4 PS LEDs</text>
+<rect class="bx2" x="24" y="482" width="222" height="76" rx="8"/>
+<text class="md zh" x="135.0" y="508.2" text-anchor="middle">AXI 端口</text>
+<text class="md en" x="135.0" y="508.2" text-anchor="middle">AXI ports</text>
+<text class="sm t2 zh" x="135.0" y="524.2" text-anchor="middle">HPM0_FPD 32 位：控制</text>
+<text class="sm t2 en" x="135.0" y="524.2" text-anchor="middle">HPM0_FPD 32-bit: control</text>
+<text class="sm t2 zh" x="135.0" y="540.2" text-anchor="middle">HP0_FPD 64 位：读 ROM</text>
+<text class="sm t2 en" x="135.0" y="540.2" text-anchor="middle">HP0_FPD 64-bit: ROM reads</text>
+<rect class="bx" x="304" y="64" width="180" height="104" rx="8"/>
+<text class="md zh" x="394.0" y="88.2" text-anchor="middle">axil_slave + 寄存器</text>
+<text class="md en" x="394.0" y="88.2" text-anchor="middle">axil_slave + registers</text>
+<text class="sm t2 zh" x="394.0" y="104.2" text-anchor="middle">0x00000 控制 / 状态</text>
+<text class="sm t2 en" x="394.0" y="104.2" text-anchor="middle">0x00000 control / status</text>
+<text class="sm t2 zh" x="394.0" y="120.2" text-anchor="middle">0x40000 回环截图</text>
+<text class="sm t2 en" x="394.0" y="120.2" text-anchor="middle">0x40000 loopback capture</text>
+<text class="sm t2 zh" x="394.0" y="136.2" text-anchor="middle">0x80000 存档窗口</text>
+<text class="sm t2 en" x="394.0" y="136.2" text-anchor="middle">0x80000 save window</text>
+<text class="sm t2 zh" x="394.0" y="152.2" text-anchor="middle">0xC0000 菜单帧存</text>
+<text class="sm t2 en" x="394.0" y="152.2" text-anchor="middle">0xC0000 menu framebuffer</text>
+<rect class="acc" x="304" y="196" width="180" height="150" rx="8"/>
+<text class="lg accink" x="394.0" y="235.8" text-anchor="middle">gba_system</text>
+<text class="sm accink" x="394.0" y="251.8" text-anchor="middle">MiSTer gba_top (VHDL)</text>
+<text class="sm accink zh" x="394.0" y="267.8" text-anchor="middle">ROM 读取器 → HP0</text>
+<text class="sm accink en" x="394.0" y="267.8" text-anchor="middle">ROM reader → HP0</text>
+<text class="sm accink" x="394.0" y="283.8" text-anchor="middle">WRAM 256 KB · URAM</text>
+<text class="sm accink zh" x="394.0" y="299.8" text-anchor="middle">存档 128 KB · BRAM</text>
+<text class="sm accink en" x="394.0" y="299.8" text-anchor="middle">saves 128 KB · BRAM</text>
+<text class="sm accink" x="394.0" y="315.8" text-anchor="middle">clk_gba 100.663 MHz</text>
+<rect class="bx" x="504" y="196" width="180" height="64" rx="8"/>
+<text class="md" x="594.0" y="216.2" text-anchor="middle">gba_video</text>
+<text class="sm t2 zh" x="594.0" y="232.2" text-anchor="middle">三缓冲 · 4 个存储体</text>
+<text class="sm t2 en" x="594.0" y="232.2" text-anchor="middle">triple buffer · 4 banks</text>
+<text class="sm t2 zh" x="594.0" y="248.2" text-anchor="middle">缩放 + 锐利双线性</text>
+<text class="sm t2 en" x="594.0" y="248.2" text-anchor="middle">scaler + sharp bilinear</text>
+<rect class="bx" x="504" y="276" width="180" height="56" rx="8"/>
+<text class="md zh" x="594.0" y="300.2" text-anchor="middle">菜单图层</text>
+<text class="md en" x="594.0" y="300.2" text-anchor="middle">Menu layer</text>
+<text class="sm t2 zh" x="594.0" y="316.2" text-anchor="middle">640×360×8 位 + 调色板</text>
+<text class="sm t2 en" x="594.0" y="316.2" text-anchor="middle">640×360×8 + palette</text>
+<rect class="bx" x="504" y="352" width="180" height="66" rx="8"/>
+<text class="md" x="594.0" y="381.2" text-anchor="middle">hdmi_core · 74.25 MHz</text>
+<text class="sm t2 zh" x="594.0" y="397.2" text-anchor="middle">TMDS · 数据岛 · 音频包</text>
+<text class="sm t2 en" x="594.0" y="397.2" text-anchor="middle">TMDS · data islands · audio</text>
+<rect class="bx" x="504" y="436" width="180" height="52" rx="8"/>
+<text class="md zh" x="594.0" y="458.2" text-anchor="middle">2:1 变速箱 FIFO</text>
+<text class="md en" x="594.0" y="458.2" text-anchor="middle">2:1 gearbox FIFO</text>
+<text class="sm t2 zh" x="594.0" y="474.2" text-anchor="middle">20 位 @ 37.125 MHz</text>
+<text class="sm t2 en" x="594.0" y="474.2" text-anchor="middle">20 bit @ 37.125 MHz</text>
+<rect class="acc" x="504" y="508" width="180" height="88" rx="8"/>
+<text class="md accink" x="594.0" y="540.2" text-anchor="middle">GTH × 4 · bank 228</text>
+<text class="sm accink zh" x="594.0" y="556.2" text-anchor="middle">TX：B · G · R · 时钟</text>
+<text class="sm accink en" x="594.0" y="556.2" text-anchor="middle">TX: B · G · R · clock</text>
+<text class="sm accink zh" x="594.0" y="572.2" text-anchor="middle">RX：回环 B · G · R</text>
+<text class="sm accink en" x="594.0" y="572.2" text-anchor="middle">RX: loopback B · G · R</text>
+<rect class="bx" x="704" y="64" width="130" height="64" rx="8"/>
+<text class="md" x="769.0" y="84.2" text-anchor="middle">board_io</text>
+<text class="sm t2 zh" x="769.0" y="100.2" text-anchor="middle">SYSMON · 风扇</text>
+<text class="sm t2 en" x="769.0" y="100.2" text-anchor="middle">SYSMON · fan</text>
+<text class="sm t2 zh" x="769.0" y="116.2" text-anchor="middle">LED · 按键</text>
+<text class="sm t2 en" x="769.0" y="116.2" text-anchor="middle">LEDs · keys</text>
+<rect class="bx" x="704" y="420" width="130" height="56" rx="8"/>
+<text class="md" x="769.0" y="444.2" text-anchor="middle">hdmi_init_seq</text>
+<text class="sm t2 zh" x="769.0" y="460.2" text-anchor="middle">182 条 I2C 命令</text>
+<text class="sm t2 en" x="769.0" y="460.2" text-anchor="middle">182 I2C commands</text>
+<rect class="bx" x="704" y="540" width="130" height="56" rx="8"/>
+<text class="md" x="769.0" y="564.2" text-anchor="middle">tmds_rx_check</text>
+<text class="sm t2 zh" x="769.0" y="580.2" text-anchor="middle">对齐 · 解码 · 校验</text>
+<text class="sm t2 en" x="769.0" y="580.2" text-anchor="middle">align · decode · sum</text>
+<rect class="bx" x="892" y="64" width="164" height="64" rx="8"/>
+<text class="md zh" x="974.0" y="92.2" text-anchor="middle">风扇 G11 · LED</text>
+<text class="md en" x="974.0" y="92.2" text-anchor="middle">Fan G11 · LEDs</text>
+<text class="sm t2 zh" x="974.0" y="108.2" text-anchor="middle">PL 按键 F16 / F15</text>
+<text class="sm t2 en" x="974.0" y="108.2" text-anchor="middle">PL keys F16 / F15</text>
+<rect class="bx" x="892" y="420" width="164" height="56" rx="8"/>
+<text class="md" x="974.0" y="444.2" text-anchor="middle">8T49N241</text>
+<text class="sm t2" x="974.0" y="460.2" text-anchor="middle">40 MHz → 148.5 MHz</text>
+<rect class="bx" x="892" y="592" width="164" height="56" rx="8"/>
+<text class="md" x="974.0" y="608.2" text-anchor="middle">SN65DP159</text>
+<text class="sm t2 zh" x="974.0" y="624.2" text-anchor="middle">重定时 → HDMI OUT</text>
+<text class="sm t2 en" x="974.0" y="624.2" text-anchor="middle">retimer → HDMI OUT</text>
+<text class="sm t2 zh" x="974.0" y="640.2" text-anchor="middle">同一条 I2C 总线配置</text>
+<text class="sm t2 en" x="974.0" y="640.2" text-anchor="middle">set up on the same I2C</text>
+<rect class="bx" x="892" y="660" width="164" height="48" rx="8"/>
+<text class="md" x="974.0" y="680.2" text-anchor="middle">HDMI IN</text>
+<text class="sm t2 zh" x="974.0" y="696.2" text-anchor="middle">回环线接入</text>
+<text class="sm t2 en" x="974.0" y="696.2" text-anchor="middle">loopback cable</text>
+<path class="ln" d="M246 180 L268 180 L268 110 L302 110" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="272" y="103">HPM0</text>
+<path class="lnhi" d="M304 300 L278 300 L278 365 L248 365" marker-end="url(#ah_arch)"/>
+<text class="sm hiink" x="282" y="340">HP0</text>
+<path class="ln" d="M394 168 L394 194" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M484 90 L694 90 L694 304 L686 304" marker-end="url(#ah_arch)"/>
+<text class="sm t2 zh" x="594" y="83" text-anchor="middle">菜单帧存</text>
+<text class="sm t2 en" x="594" y="83" text-anchor="middle">menu FB</text>
+<path class="ln" d="M484 228 L502 228" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 260 L594 274" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 332 L594 350" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 418 L594 434" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M594 488 L594 506" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M834 96 L890 96" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M834 448 L890 448" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="862" y="441" text-anchor="middle">I2C</text>
+<path class="ln" d="M974 476 L974 500 L694 500 L694 520 L686 520" marker-end="url(#ah_arch)"/>
+<text class="sm t2 zh" x="800" y="494" text-anchor="middle">参考时钟 148.5 MHz</text>
+<text class="sm t2 en" x="800" y="494" text-anchor="middle">refclk 148.5 MHz</text>
+<path class="ln" d="M684 560 L702 560" marker-end="url(#ah_arch)"/>
+<path class="ln" d="M620 596 L620 620 L890 620" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="626" y="612">TX</text>
+<path class="ln" d="M892 684 L560 684 L560 598" marker-end="url(#ah_arch)"/>
+<text class="sm t2" x="566" y="676">RX</text></svg><figcaption><span class="zh">绿色块是核心数据通路。PS 只经 HPM0 写寄存器、菜单帧存和存档窗口；GBA 运行时唯一的大流量是它自己经 HP0 读 ROM。</span><span class="en">Green blocks are the main data path. The PS only writes registers, the menu framebuffer and the save window over HPM0; while a game runs, the only heavy traffic is the GBA reading its ROM over HP0.</span></figcaption></figure>
+<h3><span class="zh">为什么 ROM 放在 PS 的 DDR 里</span><span class="en">Why the ROM lives in PS DDR</span></h3>
+<p class="zh">GBA 卡带最大 32 MB，片上 BRAM 和 URAM 合起来约 7 MB，放不下。板上也有 PL 侧 DDR4，但那需要 MIG 控制器和额外时钟。PS 的 DDR 已经由 FSBL 初始化好，Linux 只要在设备树里保留一段 <code>no-map</code> 内存，<code>gbactl</code> 用 <code>/dev/mem</code> 把 ROM 写进去，PL 再经 S_AXI_HP0 读取。GBA 访问卡带本来就有等待周期，加上核心自带的 1024 项 ROM 缓存，DDR 的延迟被完全吸收。</p><p class="en">A GBA cartridge can be 32 MB; on-chip BRAM and URAM together hold about 7 MB. The board has PL-side DDR4 too, but that needs a MIG controller and more clocks. PS DDR is already set up by the FSBL: Linux reserves a <code>no-map</code> region in the device tree, <code>gbactl</code> writes the ROM there through <code>/dev/mem</code>, and the PL reads it over S_AXI_HP0. Cartridge accesses have wait states anyway, and with the core's 1024-entry ROM cache the DDR latency disappears.</p>
+</div></section>
+<section id="clocks"><div class="wrap">
+<h2><span class="zh">时钟域：六个时钟，每条跨越都有固定的同步方式</span><span class="en">Clock domains: six clocks, a fixed method for every crossing</span></h2>
+<p class="zh">系统里有 6 个彼此异步或成有理数关系的时钟。所有跨时钟域的信号都走下面几种固定结构之一，约束里把这些时钟组设为异步。</p><p class="en">There are six clocks, asynchronous or rationally related. Every signal that crosses between them uses one of a few fixed structures, and the constraints declare the clock groups asynchronous.</p>
+<figure><svg viewBox="0 0 1000 320" role="img" aria-label="Clock domains"><title class="zh">时钟域</title><defs><marker id="ah_clocks" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect class="bx" x="20" y="30" width="190" height="62" rx="8"/>
+<text class="md" x="115.0" y="57.2" text-anchor="middle">clk100 · 100 MHz</text>
+<text class="sm t2" x="115.0" y="73.2" text-anchor="middle">PS pl_clk0 (IOPLL)</text>
+<rect class="bx" x="20" y="230" width="190" height="62" rx="8"/>
+<text class="md" x="115.0" y="257.2" text-anchor="middle">clk25 · 25 MHz</text>
+<text class="sm t2 zh" x="115.0" y="273.2" text-anchor="middle">GT 复位 / DRP</text>
+<text class="sm t2 en" x="115.0" y="273.2" text-anchor="middle">GT reset / DRP</text>
+<rect class="acc" x="300" y="30" width="200" height="62" rx="8"/>
+<text class="md accink" x="400.0" y="57.2" text-anchor="middle">clk_gba · 100.663 MHz</text>
+<text class="sm accink" x="400.0" y="73.2" text-anchor="middle">MMCM ×75.875 ÷9 ÷8.375</text>
+<rect class="bx" x="590" y="30" width="190" height="62" rx="8"/>
+<text class="md" x="685.0" y="57.2" text-anchor="middle">rx_clk · 37.125 MHz</text>
+<text class="sm t2 zh" x="685.0" y="73.2" text-anchor="middle">GT 接收（回环）</text>
+<text class="sm t2 en" x="685.0" y="73.2" text-anchor="middle">GT receive (loopback)</text>
+<rect class="acc" x="590" y="130" width="190" height="62" rx="8"/>
+<text class="md accink" x="685.0" y="157.2" text-anchor="middle">clk_pix · 74.25 MHz</text>
+<text class="sm accink" x="685.0" y="173.2" text-anchor="middle">MMCM ×32 ÷16</text>
+<rect class="bx" x="300" y="230" width="200" height="62" rx="8"/>
+<text class="md" x="400.0" y="257.2" text-anchor="middle">refclk · 148.5 MHz</text>
+<text class="sm t2 zh" x="400.0" y="273.2" text-anchor="middle">8T49N241，I2C 配置</text>
+<text class="sm t2 en" x="400.0" y="273.2" text-anchor="middle">8T49N241, set up over I2C</text>
+<rect class="bx" x="590" y="230" width="190" height="62" rx="8"/>
+<text class="md" x="685.0" y="257.2" text-anchor="middle">tx_clk · 37.125 MHz</text>
+<text class="sm t2" x="685.0" y="273.2" text-anchor="middle">GTH TXOUTCLK</text>
+<rect class="bx2" x="810" y="20" width="180" height="284" rx="8"/>
+<path class="ln" d="M210 61 L298 61" marker-end="url(#ah_clocks)"/>
+<text class="sm t2" x="254" y="54" text-anchor="middle">MMCM</text>
+<path class="ln" d="M500 261 L588 261" marker-end="url(#ah_clocks)"/>
+<text class="sm t2" x="544" y="254" text-anchor="middle">CPLL</text>
+<path class="ln" d="M685 230 L685 194" marker-end="url(#ah_clocks)"/>
+<text class="sm t2" x="691" y="216">MMCM</text>
+<path class="dash" d="M500 76 L545 76 L545 161 L588 161" marker-end="url(#ah_clocks)"/>
+<text class="sm t2 zh" x="539" y="124" text-anchor="end">③ 帧存 ⑤ 音频</text>
+<text class="sm t2 en" x="539" y="124" text-anchor="end">③ frames ⑤ audio</text>
+<path class="dash" d="M115 92 L115 175 L588 175" marker-end="url(#ah_clocks)"/>
+<text class="sm t2 zh" x="330" y="168" text-anchor="middle">③ 菜单 ① 设置</text>
+<text class="sm t2 en" x="330" y="168" text-anchor="middle">③ menu ① settings</text>
+<text class="md zh" x="900" y="44" text-anchor="middle">跨域方式</text>
+<text class="md en" x="900" y="44" text-anchor="middle">CDC methods</text>
+<text class="sm zh" x="822" y="74">① sync_bit：2–4 级</text>
+<text class="sm en" x="822" y="74">① sync_bit: 2–4 FFs</text>
+<text class="sm t2 zh" x="822" y="90">复位、单比特状态</text>
+<text class="sm t2 en" x="822" y="90">resets, status bits</text>
+<text class="sm zh" x="822" y="114">② 切换 + 稳定总线</text>
+<text class="sm en" x="822" y="114">② toggle + stable bus</text>
+<text class="sm t2 zh" x="822" y="130">每帧一次的校验和</text>
+<text class="sm t2 en" x="822" y="130">per-frame checksums</text>
+<text class="sm zh" x="822" y="154">③ 双时钟 BRAM</text>
+<text class="sm en" x="822" y="154">③ dual-clock BRAM</text>
+<text class="sm t2 zh" x="822" y="170">帧存、存档、菜单、截图</text>
+<text class="sm t2 en" x="822" y="170">frames, saves, menu</text>
+<text class="sm zh" x="822" y="194">④ 异步 FIFO</text>
+<text class="sm en" x="822" y="194">④ async FIFO</text>
+<text class="sm t2 zh" x="822" y="210">clk_pix → tx_clk 变速箱</text>
+<text class="sm t2 en" x="822" y="210">clk_pix → tx_clk gearbox</text>
+<text class="sm zh" x="822" y="234">⑤ 请求 / 应答切换</text>
+<text class="sm en" x="822" y="234">⑤ req / ack toggle</text>
+<text class="sm t2 zh" x="822" y="250">BIOS 写入、音频取样</text>
+<text class="sm t2 en" x="822" y="250">BIOS writes, audio</text>
+<text class="sm zh" x="822" y="274">⑥ 格雷码计数器</text>
+<text class="sm en" x="822" y="274">⑥ Gray-code counter</text>
+<text class="sm t2 zh" x="822" y="290">时钟频率测量</text>
+<text class="sm t2 en" x="822" y="290">clock frequency meters</text></svg><figcaption><span class="zh">GBA 时钟必须是 16.777216 MHz 的 6 倍，游戏速度和音调才准：MMCM 的分数分频算到 100.66335 MHz，误差 0.5 ppm。像素时钟由 GT 时钟倍频得到，所以 HDMI 编码和收发器严格同频，变速箱 FIFO 的水位不会漂移。</span><span class="en">The GBA clock has to be 6 × 16.777216 MHz for correct game speed and pitch: the MMCM's fractional dividers reach 100.66335 MHz, 0.5 ppm off. The pixel clock is multiplied from the GT clock, so HDMI encoding and the transceivers are frequency-locked and the gearbox FIFO level never drifts.</span></figcaption></figure>
+</div></section>
+<section id="memory" class="band"><div class="wrap">
+<h2><span class="zh">GBA 核心与它的存储</span><span class="en">The GBA core and its memories</span></h2>
+<div class="two"><div>
+<p class="zh">核心来自 MiSTer 的 <code>gba_top.vhd</code>，对外暴露几类存储接口，每类在这块板子上用不同的方式实现：</p><p class="en">The core is MiSTer's <code>gba_top.vhd</code>. It exposes a few memory interfaces, and each is implemented differently on this board:</p>
+<table class="stack"><thead><tr><th><span class="zh">接口</span><span class="en">Interface</span></th><th><span class="zh">内容</span><span class="en">Holds</span></th><th><span class="zh">实现</span><span class="en">Implementation</span></th></tr></thead><tbody><tr><td>sdram_read</td><td><span class="zh">卡带 ROM，最大 32 MB</span><span class="en">Cartridge ROM, up to 32 MB</span></td><td><span class="zh">单次 64 位 AXI 读，经 S_AXI_HP0 读 PS DDR；同一个 64 位里的另一个字一并返回</span><span class="en">Single 64-bit AXI reads of PS DDR over S_AXI_HP0; the other word of the 64 bits comes back too</span></td></tr><tr><td>bus_out</td><td><span class="zh">256 KB 外部 WRAM</span><span class="en">256 KB external WRAM</span></td><td><span class="zh">64K × 32 位 URAM</span><span class="en">64K × 32-bit URAM</span></td></tr><tr><td>bus_out</td><td><span class="zh">SRAM / Flash / EEPROM 存档</span><span class="en">SRAM / Flash / EEPROM saves</span></td><td><span class="zh">32K × 32 位真双口 BRAM，A 口按字节给 GBA，B 口给 PS 读写 .sav</span><span class="en">32K × 32-bit true dual-port BRAM: port A byte-wide for the GBA, port B for the PS to read and write .sav</span></td></tr><tr><td>pixel_out</td><td><span class="zh">240×160 画面</span><span class="en">240×160 picture</span></td><td><span class="zh">三缓冲帧存（下节）</span><span class="en">Triple-buffered frame store (next section)</span></td></tr><tr><td>bios_wr</td><td><span class="zh">16 KB BIOS</span><span class="en">16 KB BIOS</span></td><td><span class="zh">默认开源 BIOS；有 gba_bios.bin 时由 PS 逐字写入</span><span class="en">Open-source BIOS by default; the PS writes gba_bios.bin in when present</span></td></tr></tbody></table>
+<p class="zh">核心按真机节拍运行：它内部记账“现在应该是第几个 16.78 MHz 周期”，跑得快就等，访问 ROM 等慢了就追。所以 DDR 的偶发延迟不会改变游戏速度，只要平均跟得上，而 100 MHz 是 GBA 的 6 倍，余量很大。</p><p class="en">The core keeps real-hardware pace: it tracks which 16.78 MHz cycle it should be on, waits when ahead and catches up after a slow ROM fetch. Occasional DDR latency therefore never changes game speed, as long as the average keeps up, and 100 MHz is 6× the GBA clock.</p>
+</div>
+<figure><svg viewBox="0 0 480 380" role="img" aria-label="GBA memory paths"><title class="zh">GBA 存储通路</title><defs><marker id="ah_memory" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect class="acc" x="150" y="20" width="180" height="60" rx="8"/>
+<text class="lg accink" x="240.0" y="46.8" text-anchor="middle">gba_top</text>
+<text class="sm accink" x="240.0" y="62.8" text-anchor="middle">ARM7TDMI · IWRAM · VRAM</text>
+<rect class="bx" x="20" y="130" width="140" height="56" rx="8"/>
+<text class="md zh" x="90.0" y="154.2" text-anchor="middle">ROM 缓存</text>
+<text class="md en" x="90.0" y="154.2" text-anchor="middle">ROM cache</text>
+<text class="sm t2 zh" x="90.0" y="170.2" text-anchor="middle">1024 × 64 位</text>
+<text class="sm t2 en" x="90.0" y="170.2" text-anchor="middle">1024 × 64 bit</text>
+<rect class="bx" x="20" y="226" width="140" height="56" rx="8"/>
+<text class="md zh" x="90.0" y="250.2" text-anchor="middle">AXI 读取器</text>
+<text class="md en" x="90.0" y="250.2" text-anchor="middle">AXI reader</text>
+<text class="sm t2 zh" x="90.0" y="266.2" text-anchor="middle">单次 8 字节</text>
+<text class="sm t2 en" x="90.0" y="266.2" text-anchor="middle">single 8-byte reads</text>
+<rect class="bx2" x="20" y="316" width="140" height="48" rx="8"/>
+<text class="md" x="90.0" y="344.2" text-anchor="middle">PS DDR · ROM</text>
+<rect class="bx" x="180" y="130" width="130" height="56" rx="8"/>
+<text class="md" x="245.0" y="154.2" text-anchor="middle">WRAM</text>
+<text class="sm t2" x="245.0" y="170.2" text-anchor="middle">URAM 256 KB</text>
+<rect class="bx" x="330" y="130" width="130" height="56" rx="8"/>
+<text class="md zh" x="395.0" y="154.2" text-anchor="middle">存档</text>
+<text class="md en" x="395.0" y="154.2" text-anchor="middle">Saves</text>
+<text class="sm t2" x="395.0" y="170.2" text-anchor="middle">BRAM 128 KB</text>
+<rect class="bx2" x="330" y="226" width="130" height="56" rx="8"/>
+<text class="md zh" x="395.0" y="250.2" text-anchor="middle">PS（gbactl）</text>
+<text class="md en" x="395.0" y="250.2" text-anchor="middle">PS (gbactl)</text>
+<text class="sm t2 zh" x="395.0" y="266.2" text-anchor="middle">读写 .sav</text>
+<text class="sm t2 en" x="395.0" y="266.2" text-anchor="middle">reads / writes .sav</text>
+<path class="lnhi" d="M190 80 L190 105 L90 105 L90 128" marker-end="url(#ah_memory)"/>
+<text class="sm hiink" x="140" y="98" text-anchor="middle">sdram_read</text>
+<path class="ln" d="M245 80 L245 128" marker-end="url(#ah_memory)"/>
+<text class="sm t2" x="251" y="121">bus_out</text>
+<path class="ln" d="M300 80 L300 105 L395 105 L395 128" marker-end="url(#ah_memory)"/>
+<path class="lnhi" d="M90 186 L90 224" marker-end="url(#ah_memory)"/>
+<text class="sm t2 zh" x="96" y="210">未命中</text>
+<text class="sm t2 en" x="96" y="210">miss</text>
+<path class="lnhi" d="M90 282 L90 314" marker-end="url(#ah_memory)"/>
+<text class="sm t2" x="96" y="302">HP0</text>
+<path class="ln" d="M395 186 L395 224" marker-end="url(#ah_memory)"/>
+<text class="sm t2 zh" x="401" y="210">B 口</text>
+<text class="sm t2 en" x="401" y="210">port B</text></svg><figcaption><span class="zh">ROM 通路（绿色）是唯一跨出 PL 的流量；WRAM 和存档都在片上，几乎零等待。</span><span class="en">The ROM path (green) is the only traffic that leaves the PL; WRAM and saves are on chip with almost no wait.</span></figcaption></figure>
+</div></div></section>
+<section id="video"><div class="wrap">
+<h2><span class="zh">HDMI 通路：从 18 位像素到 742.5 Mb/s 的差分线</span><span class="en">HDMI path: from 18-bit pixels to 742.5 Mb/s pairs</span></h2>
+<p class="zh">FH1159 子板没有 HDMI 发送芯片，FPGA 必须自己产生 TMDS 码流：用 GTH 收发器以原始 20 位模式直接发送，再经 SN65DP159 重定时到接口。</p><p class="en">The FH1159 card has no HDMI transmitter chip, so the FPGA generates the TMDS stream itself: GTH transceivers send it in raw 20-bit mode, and an SN65DP159 retimes it to the connector.</p>
+<figure><svg viewBox="0 0 1000 240" role="img" aria-label="Video pipeline"><title class="zh">视频管线</title><defs><marker id="ah_video" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><text class="sm t2" x="75" y="28" text-anchor="middle">clk_gba · 100.663 MHz</text>
+<text class="sm t2" x="495" y="28" text-anchor="middle">clk_pix · 74.25 MHz</text>
+<text class="sm t2" x="915" y="28" text-anchor="middle">tx_clk · 37.125 MHz</text>
+<line class="gridl" x1="155" y1="16" x2="155" y2="122"/><line class="gridl" x1="665" y1="16" x2="665" y2="122"/>
+<rect class="bx" x="10" y="40" width="130" height="70" rx="8"/>
+<text class="md" x="75.0" y="63.2" text-anchor="middle">GBA PPU</text>
+<text class="sm t2 zh" x="75.0" y="79.2" text-anchor="middle">18 位 RGB666</text>
+<text class="sm t2 en" x="75.0" y="79.2" text-anchor="middle">18-bit RGB666</text>
+<text class="sm t2 zh" x="75.0" y="95.2" text-anchor="middle">每帧 240×160</text>
+<text class="sm t2 en" x="75.0" y="95.2" text-anchor="middle">240×160 a frame</text>
+<rect class="acc" x="170" y="40" width="140" height="70" rx="8"/>
+<text class="md accink zh" x="240.0" y="63.2" text-anchor="middle">三缓冲帧存</text>
+<text class="md accink en" x="240.0" y="63.2" text-anchor="middle">Triple buffer</text>
+<text class="sm accink zh" x="240.0" y="79.2" text-anchor="middle">3 × 38400 × 18 位</text>
+<text class="sm accink en" x="240.0" y="79.2" text-anchor="middle">3 × 38400 × 18 bit</text>
+<text class="sm accink zh" x="240.0" y="95.2" text-anchor="middle">写满一帧才交换</text>
+<text class="sm accink en" x="240.0" y="95.2" text-anchor="middle">swap on full frame</text>
+<rect class="bx" x="340" y="40" width="140" height="70" rx="8"/>
+<text class="md zh" x="410.0" y="63.2" text-anchor="middle">缩放 + 合成</text>
+<text class="md en" x="410.0" y="63.2" text-anchor="middle">Scale + blend</text>
+<text class="sm t2 zh" x="410.0" y="79.2" text-anchor="middle">菜单图层 / 透明色</text>
+<text class="sm t2 en" x="410.0" y="79.2" text-anchor="middle">menu layer, key colour</text>
+<text class="sm t2 zh" x="410.0" y="95.2" text-anchor="middle">前看 3 个像素</text>
+<text class="sm t2 en" x="410.0" y="95.2" text-anchor="middle">3-pixel lookahead</text>
+<rect class="acc" x="510" y="40" width="140" height="70" rx="8"/>
+<text class="md accink" x="580.0" y="63.2" text-anchor="middle">hdmi_core</text>
+<text class="sm accink" x="580.0" y="79.2" text-anchor="middle">8b/10b TMDS</text>
+<text class="sm accink zh" x="580.0" y="95.2" text-anchor="middle">数据岛 + 音频</text>
+<text class="sm accink en" x="580.0" y="95.2" text-anchor="middle">data islands + audio</text>
+<rect class="bx" x="680" y="40" width="130" height="70" rx="8"/>
+<text class="md zh" x="745.0" y="63.2" text-anchor="middle">变速箱</text>
+<text class="md en" x="745.0" y="63.2" text-anchor="middle">Gearbox</text>
+<text class="sm t2 zh" x="745.0" y="79.2" text-anchor="middle">2 符号 → 20 位</text>
+<text class="sm t2 en" x="745.0" y="79.2" text-anchor="middle">2 symbols → 20 bit</text>
+<text class="sm t2 zh" x="745.0" y="95.2" text-anchor="middle">异步 FIFO</text>
+<text class="sm t2 en" x="745.0" y="95.2" text-anchor="middle">async FIFO</text>
+<rect class="acc" x="840" y="40" width="150" height="70" rx="8"/>
+<text class="md accink" x="915.0" y="63.2" text-anchor="middle">GTH TX × 3</text>
+<text class="sm accink" x="915.0" y="79.2" text-anchor="middle">742.5 Mb/s</text>
+<text class="sm accink" x="915.0" y="95.2" text-anchor="middle">B · G · R</text>
+<rect class="bx2" x="600" y="150" width="210" height="56" rx="8"/>
+<text class="md" x="705.0" y="174.2" text-anchor="middle">SN65DP159 → HDMI OUT</text>
+<text class="sm t2 zh" x="705.0" y="190.2" text-anchor="middle">由 PL 经 I2C 配置</text>
+<text class="sm t2 en" x="705.0" y="190.2" text-anchor="middle">configured by the PL over I2C</text>
+<rect class="bx" x="840" y="150" width="150" height="56" rx="8"/>
+<text class="md zh" x="915.0" y="174.2" text-anchor="middle">GTH TX 第 4 路</text>
+<text class="md en" x="915.0" y="174.2" text-anchor="middle">GTH TX lane 4</text>
+<text class="sm t2 zh" x="915.0" y="190.2" text-anchor="middle">1111100000 = 时钟</text>
+<text class="sm t2 en" x="915.0" y="190.2" text-anchor="middle">1111100000 = clock</text>
+<path class="ln" d="M140 75 L168 75" marker-end="url(#ah_video)"/>
+<path class="ln" d="M310 75 L338 75" marker-end="url(#ah_video)"/>
+<path class="ln" d="M480 75 L508 75" marker-end="url(#ah_video)"/>
+<path class="ln" d="M650 75 L678 75" marker-end="url(#ah_video)"/>
+<path class="ln" d="M810 75 L838 75" marker-end="url(#ah_video)"/>
+<path class="ln" d="M915 110 L915 130 L705 130 L705 148" marker-end="url(#ah_video)"/>
+<path class="ln" d="M840 178 L812 178" marker-end="url(#ah_video)"/></svg><figcaption><span class="zh">三段时钟：GBA 域写帧存，像素域读帧存并编码，收发器域发送。每个 GT 时钟周期送出 2 个 TMDS 符号，所以 37.125 MHz × 20 位 = 742.5 Mb/s，正好是 720p 的 74.25 MHz × 10。</span><span class="en">Three clock regions: the GBA domain writes frames, the pixel domain reads and encodes, the transceiver domain sends. Each GT clock carries 2 TMDS symbols, so 37.125 MHz × 20 bit = 742.5 Mb/s, exactly 720p's 74.25 MHz × 10.</span></figcaption></figure>
+<div class="two"><div>
+<h3><span class="zh">三缓冲：吸收 59.73 Hz 和 60 Hz 的差</span><span class="en">Triple buffering: absorbing 59.73 Hz vs 60 Hz</span></h3>
+<p class="zh">GBA 一秒 59.73 帧，HDMI 一秒 60 帧，两者永远对不齐。写端写完一整帧才把它标为“就绪”，然后去写既不是刚写完、也不是正在显示的那一块；读端只在自己的帧起点切换到最新就绪的一块。读写永远不碰同一块，没有撕裂，代价是大约每 3.7 秒重复显示一帧。</p><p class="en">The GBA makes 59.73 frames a second and HDMI shows 60, so they never line up. The writer marks a buffer ready only after a full frame, then moves to the buffer that is neither just written nor on screen; the reader switches to the newest ready buffer only at its own frame start. Reader and writer never share a buffer, so there is no tearing; the cost is one repeated frame about every 3.7 s.</p>
+<h3><span class="zh">可配置的缩放器</span><span class="en">A configurable scaler</span></h3>
+<p class="zh">缩放器对每个输出像素算 <code>源坐标 = (窗口内坐标 × k + 偏移) >> 16</code>，最近邻取样。窗口位置、大小、k 和偏移都是 PS 写的寄存器，所以四种画面模式只是四组数字：原比例 4×（960×640，像素最清晰）、等比全屏（1080×720，4.5 倍）、拉伸（1280×720）、填充（宽度撑满，上下各裁掉约 12 行）。打开“平滑”时用锐利双线性（按面积混合）：只有跨在两个源像素交界上的那个输出像素按覆盖比例混合，其余像素保持原色，所以整数倍时依然完全锐利，非整数倍时不再忽粗忽细。为了每拍读出相邻的 2×2 个源像素，帧存按行、列奇偶拆成 4 个存储体。整条读出流水线 6 拍，读端用 <code>(cx+6, cy)</code> 的前看坐标去取，数据到达时正好对上。</p><p class="en">For every output pixel the scaler computes <code>source = (window coordinate × k + offset) >> 16</code>, nearest neighbour. Window position and size, k and offset are registers written by the PS, so the four picture modes are just four sets of numbers: sharp 4× (960×640), fit (1080×720, 4.5×), stretch (1280×720) and fill (full width, about 12 lines cut top and bottom). With smoothing on it does sharp bilinear (area) filtering: only an output pixel that straddles a source-pixel boundary is blended by coverage, every other pixel keeps its source colour, so integer scales stay crisp and fractional ones lose their uneven pixel widths. To read a 2×2 neighbourhood every clock the frame store is split into four banks by row and column parity. The read pipeline is 6 cycles deep, so the reader fetches the look-ahead coordinate <code>(cx+6, cy)</code> and the data arrives exactly on time.</p>
+</div><div>
+<h3><span class="zh">参考时钟和重定时器由 PL 自己配置</span><span class="en">The PL sets up the clock chip and retimer itself</span></h3>
+<p class="zh">8T49N241 上电没有可用输出，必须用 I2C 写入 168 个寄存器。我把 Xilinx HDMI 示例设计里的 <code>idt_8t49n24x.c</code> 在电脑上对着一个寄存器模型跑一遍，记录下它算出的写序列，生成 PL 里的命令 ROM。上电后 <code>hdmi_init_seq</code> 自己执行：复位时钟芯片 → 写 168 条 → 等锁定 → 放开 GT 复位 → 拉高 DP159 的 OE → 写 DP159 的寄存器。整个过程不需要 CPU。</p><p class="en">The 8T49N241 has no usable output at power-on until 168 registers are written over I2C. The <code>idt_8t49n24x.c</code> driver from Xilinx's HDMI example design was run on a PC against a register model, its write sequence recorded, and turned into a command ROM in the PL. At power-on <code>hdmi_init_seq</code> runs it alone: reset the clock chip → 168 writes → wait for lock → release GT reset → raise the DP159's OE → write the DP159's registers. No CPU involved.</p>
+<h3><span class="zh">两种输出模式</span><span class="en">Two output modes</span></h3>
+<p class="zh">16:10 的显示器收到 720p 会在上下加黑边，所以还有一个 1280×800（CVT 减消隐，71 MHz）模式。切换时 PS 只写一个寄存器：初始化序列器换用第二张表，把 8T49N241 改成 142 MHz，GT 的倍频比不变（710 / 142 = 742.5 / 148.5 = 5），线速率和像素时钟就一起变了；HDMI 时序、音频节拍、AVI InfoFrame（VIC 0）和缩放参数跟着切换。</p><p class="en">A 16:10 monitor letterboxes 720p, so there is also a 1280×800 mode (CVT reduced blanking, 71 MHz). Switching is one register write: the init sequencer plays its second table, moving the 8T49N241 to 142 MHz; the GT multiplier stays the same (710 / 142 = 742.5 / 148.5 = 5), so line rate and pixel clock follow, and the HDMI timing, audio tick, AVI InfoFrame (VIC 0) and scaler settings switch with it.</p>
+<h3><span class="zh">音频</span><span class="en">Audio</span></h3>
+<p class="zh">48 kHz 节拍由像素时钟精确分出（每 12375 个时钟 8 次），每拍向 GBA 时钟域“要”一个样本。HDMI 数据岛、音频采样包、时钟恢复包和 InfoFrame 来自 hdl-util/hdmi（MIT / Apache-2.0），改成了每像素一个时钟的 74.25 MHz 版本。</p><p class="en">The 48 kHz tick is derived exactly from the pixel clock (8 ticks per 12375 clocks), and each tick requests one sample from the GBA domain. Data islands, audio sample packets, clock regeneration packets and InfoFrames come from hdl-util/hdmi (MIT / Apache-2.0), adapted to one clock per pixel at 74.25 MHz.</p>
+</div></div></div></section>
+<section id="loopback" class="band"><div class="wrap">
+<h2><span class="zh">回环自检：用板子自己的 HDMI 输入看输出</span><span class="en">Loopback self-check: the board watches its own output</span></h2>
+<p class="zh">开发时手边没有显示器也能确认输出正确：把 HDMI OUT 用线接回 HDMI IN，同一组 GTH 的接收端把信号收回来。PL 里的检查器先在 10 种比特偏移里找控制符号出现最多的那一个来对齐，再解 TMDS 码，识别 HDMI 的保护带和数据岛，只统计视频数据。每帧算两个累加和，和发送端算的比对。</p><p class="en">With no monitor at hand the output can still be proven correct: cable HDMI OUT back to HDMI IN and the same GTH quad receives it. The checker aligns by picking whichever of the 10 bit offsets shows the most control symbols, decodes TMDS, recognises guard bands and data islands, and sums only video data. Two running sums per frame are compared with the transmitter's.</p>
+<figure><svg viewBox="0 0 1000 170" role="img" aria-label="Loopback self-check"><title class="zh">回环自检</title><defs><marker id="ah_loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect class="bx" x="10" y="50" width="150" height="62" rx="8"/>
+<text class="md zh" x="85.0" y="77.2" text-anchor="middle">发送端校验和</text>
+<text class="md en" x="85.0" y="77.2" text-anchor="middle">TX checksums</text>
+<text class="sm t2 zh" x="85.0" y="93.2" text-anchor="middle">每通道 Fletcher</text>
+<text class="sm t2 en" x="85.0" y="93.2" text-anchor="middle">Fletcher per channel</text>
+<rect class="bx2" x="190" y="50" width="150" height="62" rx="8"/>
+<text class="md zh" x="265.0" y="77.2" text-anchor="middle">HDMI 线缆</text>
+<text class="md en" x="265.0" y="77.2" text-anchor="middle">HDMI cable</text>
+<text class="sm t2" x="265.0" y="93.2" text-anchor="middle">OUT → IN</text>
+<rect class="bx" x="370" y="50" width="150" height="62" rx="8"/>
+<text class="md" x="445.0" y="77.2" text-anchor="middle">HDMI IN → GT RX</text>
+<text class="sm t2 zh" x="445.0" y="93.2" text-anchor="middle">CDR 恢复时钟</text>
+<text class="sm t2 en" x="445.0" y="93.2" text-anchor="middle">CDR recovers clock</text>
+<rect class="bx" x="550" y="50" width="150" height="62" rx="8"/>
+<text class="md zh" x="625.0" y="77.2" text-anchor="middle">符号对齐 + 解码</text>
+<text class="md en" x="625.0" y="77.2" text-anchor="middle">Align + decode</text>
+<text class="sm t2 zh" x="625.0" y="93.2" text-anchor="middle">跳过保护带、数据岛</text>
+<text class="sm t2 en" x="625.0" y="93.2" text-anchor="middle">skip guards, islands</text>
+<rect class="acc" x="730" y="50" width="120" height="62" rx="8"/>
+<text class="md accink zh" x="790.0" y="77.2" text-anchor="middle">接收校验和</text>
+<text class="md accink en" x="790.0" y="77.2" text-anchor="middle">RX checksums</text>
+<text class="sm accink zh" x="790.0" y="93.2" text-anchor="middle">比对一致</text>
+<text class="sm accink en" x="790.0" y="93.2" text-anchor="middle">must match</text>
+<rect class="bx" x="870" y="50" width="120" height="62" rx="8"/>
+<text class="md zh" x="930.0" y="77.2" text-anchor="middle">截图</text>
+<text class="md en" x="930.0" y="77.2" text-anchor="middle">Capture</text>
+<text class="sm t2 zh" x="930.0" y="93.2" text-anchor="middle">240×160 抽样</text>
+<text class="sm t2 en" x="930.0" y="93.2" text-anchor="middle">240×160 sampled</text>
+<path class="ln" d="M160 81 L188 81" marker-end="url(#ah_loop)"/>
+<path class="ln" d="M340 81 L368 81" marker-end="url(#ah_loop)"/>
+<path class="ln" d="M520 81 L548 81" marker-end="url(#ah_loop)"/>
+<path class="ln" d="M700 81 L728 81" marker-end="url(#ah_loop)"/>
+<path class="ln" d="M850 81 L868 81" marker-end="url(#ah_loop)"/>
+<path class="dash" d="M85 112 L85 146 L790 146 L790 114" marker-end="url(#ah_loop)"/>
+<text class="sm t2 zh" x="440" y="139" text-anchor="middle">两边的值都经 AXI 寄存器交给软件比较</text>
+<text class="sm t2 en" x="440" y="139" text-anchor="middle">both sums reach software through AXI registers</text></svg><figcaption><span class="zh">结果：测试图、游戏画面、带音频数据岛的 HDMI 模式下，三个颜色通道的校验和都逐位一致。报告开发过程中的截图都来自这个截图功能。</span><span class="en">Result: test pattern, game picture and HDMI mode with audio islands all give bit-identical checksums on all three channels. Every screenshot taken during development came from this capture path.</span></figcaption></figure>
+</div></section>
+<section id="software"><div class="wrap">
+<h2><span class="zh">PS 软件：一个约 1000 行的 C 程序</span><span class="en">PS software: one C program of about 1000 lines</span></h2>
+<div class="two"><div>
+<p class="zh"><code>gbactl</code> 是静态链接的单个程序，开机由 initramfs 的 <code>/init</code> 启动。它把 PL 的 1 MB 寄存器窗口和 32 MB ROM 窗口都用 <code>/dev/mem</code>（O_SYNC）映射进来。</p><p class="en"><code>gbactl</code> is a single statically linked program started by the initramfs <code>/init</code>. It maps the PL's 1 MB register window and the 32 MB ROM window with <code>/dev/mem</code> (O_SYNC).</p>
+<ul class="zh"><li><b>菜单</b>：在内存里画 640×360 的 8 位画布，用 GNU Unifont 渲染中文，只把变化了的 32 位字写进 PL 菜单帧存。游戏内菜单把底色设成调色板 0 号，PL 把 0 号当透明，于是暂停的游戏画面透出来。</li><li><b>载入游戏</b>：读 ROM 文件，按 64 位对齐写进保留内存（设备内存映射不能用 memcpy 的非对齐访问），扫描 <code>FLASH1M_V</code> / <code>SRAM_V</code> / <code>EEPROM_V</code> 判断存档类型和大小，按游戏代码套用 MiSTer 的兼容性表，再写 BIOS、存档、RTC 时间，最后放开核心。</li><li><b>手柄</b>：遍历 <code>/dev/input/event*</code>，按厂商和名字判断按键布局；方向键的 HAT 和左摇杆都映射成方向。</li><li><b>存档</b>：核心每次写存档存储器会在寄存器里置位；最后一次写入 2 秒后，读出存档窗口，写到临时文件、fsync、再改名，断电也不会留下半个文件。</li></ul>
+<ul class="en"><li><b>Menu</b>: draws a 640×360 8-bit canvas in memory, renders Chinese with GNU Unifont, and writes only changed 32-bit words to the PL menu framebuffer. The in-game menu uses palette index 0 as background, which the PL treats as transparent, so the paused game shows through.</li><li><b>Loading a game</b>: reads the ROM and writes it 64-bit aligned into reserved memory (Device mappings forbid memcpy's unaligned accesses), scans for <code>FLASH1M_V</code> / <code>SRAM_V</code> / <code>EEPROM_V</code> to find the save type and size, applies MiSTer's compatibility table by game code, writes BIOS, save and RTC time, and finally releases the core.</li><li><b>Gamepad</b>: walks <code>/dev/input/event*</code> and picks the face-button layout by vendor and name; the D-pad hat and left stick both map to directions.</li><li><b>Saves</b>: the core sets a flag whenever it writes save memory; 2 s after the last write the save window is read, written to a temporary file, fsync'd and renamed, so a power cut never leaves half a file.</li></ul>
+</div>
+<figure><svg viewBox="0 0 600 320" role="img" aria-label="gbactl state machine"><title class="zh">gbactl 状态机</title><defs><marker id="ah_states" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect class="bx" x="20" y="40" width="150" height="70" rx="35"/>
+<text class="lg zh" x="95.0" y="71.8" text-anchor="middle">游戏列表</text>
+<text class="lg en" x="95.0" y="71.8" text-anchor="middle">Game list</text>
+<text class="sm t2 zh" x="95.0" y="87.8" text-anchor="middle">菜单图层 · 核心关</text>
+<text class="sm t2 en" x="95.0" y="87.8" text-anchor="middle">menu layer · core off</text>
+<rect class="acc" x="300" y="40" width="150" height="70" rx="35"/>
+<text class="lg accink zh" x="375.0" y="71.8" text-anchor="middle">游戏中</text>
+<text class="lg accink en" x="375.0" y="71.8" text-anchor="middle">In game</text>
+<text class="sm accink zh" x="375.0" y="87.8" text-anchor="middle">只显示 GBA</text>
+<text class="sm accink en" x="375.0" y="87.8" text-anchor="middle">GBA only</text>
+<rect class="bx" x="300" y="220" width="150" height="70" rx="35"/>
+<text class="lg zh" x="375.0" y="251.8" text-anchor="middle">暂停菜单</text>
+<text class="lg en" x="375.0" y="251.8" text-anchor="middle">Pause menu</text>
+<text class="sm t2 zh" x="375.0" y="267.8" text-anchor="middle">核心暂停 · 叠加</text>
+<text class="sm t2 en" x="375.0" y="267.8" text-anchor="middle">core paused · overlay</text>
+<path class="ln" d="M170 66 L298 66" marker-end="url(#ah_states)"/>
+<text class="sm zh" x="234" y="58" text-anchor="middle">A：载入游戏</text>
+<text class="sm en" x="234" y="58" text-anchor="middle">A: load game</text>
+<path class="ln" d="M400 110 L400 218" marker-end="url(#ah_states)"/>
+<text class="sm" x="408" y="160">HOME</text>
+<text class="sm zh" x="408" y="176">SELECT+START 1 秒</text>
+<text class="sm en" x="408" y="176">SELECT+START 1 s</text>
+<path class="ln" d="M350 220 L350 112" marker-end="url(#ah_states)"/>
+<text class="sm zh" x="342" y="168" text-anchor="end">B / 继续</text>
+<text class="sm en" x="342" y="168" text-anchor="end">B / resume</text>
+<path class="ln" d="M300 275 L185 275 L185 95 L172 95" marker-end="url(#ah_states)"/>
+<text class="sm zh" x="192" y="205">保存并回到列表</text>
+<text class="sm en" x="192" y="205">save &amp; back to list</text>
+<rect class="bx" x="20" y="220" width="150" height="70" rx="35"/>
+<text class="lg zh" x="95.0" y="251.8" text-anchor="middle">设置面板</text>
+<text class="lg en" x="95.0" y="251.8" text-anchor="middle">Settings</text>
+<text class="sm t2 zh" x="95.0" y="267.8" text-anchor="middle">输出 · 画面 · 平滑 …</text>
+<text class="sm t2 en" x="95.0" y="267.8" text-anchor="middle">output · picture · …</text>
+<path class="ln" d="M50 110 L50 218" marker-end="url(#ah_states)"/>
+<text class="sm" x="56" y="160">SELECT</text>
+<text class="sm" x="56" y="176">HOME</text>
+<path class="ln" d="M140 220 L140 112" marker-end="url(#ah_states)"/>
+<text class="sm" x="146" y="170">B</text>
+<path class="dash" d="M450 255 L530 255 L530 75 L452 75" marker-end="url(#ah_states)"/>
+<text class="sm t2 zh" x="536" y="168">重新开始</text>
+<text class="sm t2 en" x="536" y="168">restart</text></svg><figcaption><span class="zh">游戏列表、设置面板、游戏中、暂停菜单四个状态。核心板的绿色指示灯跟着显示：慢闪是列表，常亮是游戏中，双闪是暂停。</span><span class="en">Four states: game list, settings panel, in game, pause menu. The green core-board LED follows them: slow blink in the list, solid in game, double blink when paused.</span></figcaption></figure>
+</div></div></section>
+<section id="boot" class="band"><div class="wrap">
+<h2><span class="zh">启动流程：同一套文件，两种启动方式</span><span class="en">Boot: one set of files, two ways to start</span></h2>
+<figure><svg viewBox="0 0 1000 250" role="img" aria-label="Boot chain"><title class="zh">启动链</title><defs><marker id="ah_boot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><text class="sm t2 zh" x="10" y="26">SD 卡启动：全部来自 BOOT.BIN 和 gba/ 文件夹，约 10 秒</text>
+<text class="sm t2 en" x="10" y="26">SD boot: everything comes from BOOT.BIN and the gba/ folder, about 10 s</text>
+<rect class="bx2" x="10" y="40" width="110" height="60" rx="8"/>
+<text class="md" x="65.0" y="66.2" text-anchor="middle">BootROM</text>
+<text class="sm t2 zh" x="65.0" y="82.2" text-anchor="middle">拨码 = SD</text>
+<text class="sm t2 en" x="65.0" y="82.2" text-anchor="middle">DIP = SD</text>
+<rect class="bx" x="145" y="40" width="130" height="60" rx="8"/>
+<text class="md zh" x="210.0" y="66.2" text-anchor="middle">PMU 固件 + FSBL</text>
+<text class="md en" x="210.0" y="66.2" text-anchor="middle">PMU fw + FSBL</text>
+<text class="sm t2 zh" x="210.0" y="82.2" text-anchor="middle">psu_init · PM 配置</text>
+<text class="sm t2 en" x="210.0" y="82.2" text-anchor="middle">psu_init · PM cfg</text>
+<rect class="acc" x="300" y="40" width="120" height="60" rx="8"/>
+<text class="md accink zh" x="360.0" y="66.2" text-anchor="middle">比特流</text>
+<text class="md accink en" x="360.0" y="66.2" text-anchor="middle">Bitstream</text>
+<text class="sm accink zh" x="360.0" y="82.2" text-anchor="middle">PL 开始工作</text>
+<text class="sm accink en" x="360.0" y="82.2" text-anchor="middle">PL starts</text>
+<rect class="bx" x="445" y="40" width="120" height="60" rx="8"/>
+<text class="md" x="505.0" y="66.2" text-anchor="middle">ATF · U-Boot</text>
+<text class="sm t2" x="505.0" y="82.2" text-anchor="middle">DTB @ 0x100000</text>
+<rect class="bx" x="590" y="40" width="140" height="60" rx="8"/>
+<text class="md" x="660.0" y="66.2" text-anchor="middle">gba/boot.scr</text>
+<text class="sm t2" x="660.0" y="82.2" text-anchor="middle">Image.gz · initramfs</text>
+<rect class="bx" x="755" y="40" width="110" height="60" rx="8"/>
+<text class="md" x="810.0" y="66.2" text-anchor="middle">Linux /init</text>
+<text class="sm t2 zh" x="810.0" y="82.2" text-anchor="middle">挂载 SD、U 盘</text>
+<text class="sm t2 en" x="810.0" y="82.2" text-anchor="middle">mounts SD, USB</text>
+<rect class="acc" x="890" y="40" width="100" height="60" rx="8"/>
+<text class="md accink" x="940.0" y="66.2" text-anchor="middle">gbactl</text>
+<text class="sm accink zh" x="940.0" y="82.2" text-anchor="middle">游戏列表</text>
+<text class="sm accink en" x="940.0" y="82.2" text-anchor="middle">game list</text>
+<path class="ln" d="M120 70 L143 70" marker-end="url(#ah_boot)"/>
+<path class="ln" d="M275 70 L298 70" marker-end="url(#ah_boot)"/>
+<path class="ln" d="M420 70 L443 70" marker-end="url(#ah_boot)"/>
+<path class="ln" d="M565 70 L588 70" marker-end="url(#ah_boot)"/>
+<path class="ln" d="M730 70 L753 70" marker-end="url(#ah_boot)"/>
+<path class="ln" d="M865 70 L888 70" marker-end="url(#ah_boot)"/>
+<rect class="bx2" x="10" y="140" width="980" height="92" rx="8"/>
+<text class="md zh" x="24" y="164">JTAG 调试（tools/zu15.tcl linux）</text>
+<text class="md en" x="24" y="164">JTAG debug (tools/zu15.tcl linux)</text>
+<text class="sm t2 zh" x="24" y="186">先把启动模式强制成 JTAG → 下载 PMU 固件、运行 FSBL → 下载比特流并解除 PS-PL 隔离</text>
+<text class="sm t2 en" x="24" y="186">Force JTAG boot mode → load PMU firmware, run FSBL → load the bitstream and release PS-PL isolation</text>
+<text class="sm t2 zh" x="24" y="204">→ 下载 DTB、Image.gz、initramfs、启动脚本、U-Boot、ATF → 运行。JTAG 模式下 U-Boot 不读卡上的 boot.scr。</text>
+<text class="sm t2 en" x="24" y="204">→ load DTB, Image.gz, initramfs, script, U-Boot, ATF → run. In JTAG mode U-Boot skips the card's boot.scr.</text></svg><figcaption><span class="zh">内核、U-Boot、ATF、busybox 都是在 WSL 里不用 root 自己编的（xilinx-v2024.2），FSBL 和 PMU 固件用 Vitis 2024.2 的 Python API 从 XSA 生成，BOOT.BIN 用 bootgen 打包。</span><span class="en">Kernel, U-Boot, ATF and busybox are built in WSL without root (xilinx-v2024.2); FSBL and PMU firmware come from the XSA through the Vitis 2024.2 Python API, and bootgen packs BOOT.BIN.</span></figcaption></figure>
+<p class="zh">设备树是手写的最小版本：只开 UART0、SD 卡、USB（只用 USB2）、以太网和 RTC；禁用板载 eMMC（里面是原厂系统，不碰）；给 ROM 保留 32 MB <code>no-map</code> 内存；USB3320 PHY 的复位在 MIO44，交给 dwc3-xilinx 驱动翻转。</p><p class="en">The device tree is a hand-written minimum: UART0, SD, USB (USB2 only), Ethernet and RTC. The on-board eMMC is disabled because it holds the vendor's system. 32 MB is reserved <code>no-map</code> for the ROM, and the USB3320 PHY reset on MIO44 is handed to the dwc3-xilinx driver.</p>
+</div></section>
+<section id="board"><div class="wrap">
+<h2><span class="zh">风扇与指示灯：不依赖 Linux 的板级管家</span><span class="en">Fan and LEDs: board housekeeping without Linux</span></h2>
+<div class="two"><div>
+<p class="zh">风扇只能整开整关（手册说 PWM 可能损坏风扇）。<code>board_io.sv</code> 在 PL 里直接读 SYSMON 片上温度，每 100 ms 一次并做 1/8 平滑，用和原厂固件一样的回差规则。放在 PL 里的好处是：Linux 卡死或还没启动时，风扇照样按温度工作。</p><p class="en">The fan is strictly on or off (the manual warns PWM can damage it). <code>board_io.sv</code> reads the SYSMON die temperature every 100 ms with 1/8 smoothing and applies the same hysteresis as the vendor firmware. Living in the PL means the fan keeps working even if Linux hangs or has not booted yet.</p>
+<ul class="zh"><li>≥ 45°C 开，≤ 40°C 且已开满 20 秒才关</li><li>≥ 75°C 任何模式都强制开，红灯常亮</li><li>上电还没读到温度前先开着</li><li>游戏内菜单可切换 自动 / 常开 / 关</li></ul>
+<ul class="en"><li>On at ≥ 45°C; off at ≤ 40°C once it has run 20 s</li><li>Forced on at ≥ 75°C in any mode, red LED solid</li><li>On from power-up until the first reading</li><li>Auto / always on / off from the in-game menu</li></ul>
+</div>
+<figure><svg viewBox="0 0 470 260" role="img" aria-label="Fan hysteresis"><title class="zh">风扇回差</title><defs><marker id="ah_fan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><line class="ln" x1="50" y1="200" x2="450" y2="200" marker-end="url(#ah_fan)"/>
+<line class="ln" x1="50" y1="200" x2="50" y2="20" marker-end="url(#ah_fan)"/>
+<text class="sm t2 zh" x="448" y="218" text-anchor="end">时间</text>
+<text class="sm t2 en" x="448" y="218" text-anchor="end">time</text>
+<text class="sm t2 zh" x="58" y="26">温度</text>
+<text class="sm t2 en" x="58" y="26">temp</text>
+<line class="dash" x1="50" y1="70" x2="440" y2="70"/><line class="dash" x1="50" y1="110" x2="440" y2="110"/>
+<text class="sm" x="44" y="74" text-anchor="end">45°C</text>
+<text class="sm" x="44" y="114" text-anchor="end">40°C</text>
+<path class="lnhi" d="M50 150 C110 140 140 90 170 70 C200 60 230 80 260 112 C290 130 320 120 350 100 C380 82 400 74 430 70"/>
+<rect class="acc" x="170" y="226" width="90" height="14"/><rect class="acc" x="430" y="226" width="20" height="14"/>
+<text class="sm zh" x="160" y="237" text-anchor="end">风扇</text>
+<text class="sm en" x="160" y="237" text-anchor="end">fan</text>
+<text class="sm accink zh" x="215" y="237" text-anchor="middle">开</text>
+<text class="sm accink en" x="215" y="237" text-anchor="middle">on</text>
+<text class="sm t2 zh" x="345" y="237" text-anchor="middle">关（未到 45°C）</text>
+<text class="sm t2 en" x="345" y="237" text-anchor="middle">off (below 45°C)</text></svg><figcaption><span class="zh">两条阈值之间温度来回小幅波动时，风扇状态保持不变，不会频繁启停。</span><span class="en">Small swings between the two thresholds leave the fan as it is, so it doesn't cycle on and off.</span></figcaption></figure>
+</div><div class="xs">
+<table class="stack"><thead><tr><th><span class="zh">灯</span><span class="en">LED</span></th><th><span class="zh">位置</span><span class="en">Where</span></th><th><span class="zh">驱动</span><span class="en">Driven by</span></th><th><span class="zh">含义</span><span class="en">Meaning</span></th></tr></thead><tbody><tr><td><span class="zh">绿</span><span class="en">Green</span></td><td><span class="zh">核心板 AN14</span><span class="en">Core board AN14</span></td><td>PL</td><td><span class="zh">慢闪：游戏列表；常亮：游戏中；双闪：暂停；短闪：启动中</span><span class="en">slow blink: game list; solid: in game; double blink: paused; short blink: starting</span></td></tr><tr><td><span class="zh">黄</span><span class="en">Yellow</span></td><td><span class="zh">核心板 AP14</span><span class="en">Core board AP14</span></td><td>PL</td><td><span class="zh">常亮：正在载入 ROM 或写存档；闪一下：游戏刚存了档</span><span class="en">solid: loading a ROM or writing a save; one flash: the game just saved</span></td></tr><tr><td><span class="zh">红</span><span class="en">Red</span></td><td><span class="zh">核心板 AP12</span><span class="en">Core board AP12</span></td><td>PL</td><td><span class="zh">常亮：HDMI 初始化失败或过热；慢闪：没检测到手柄</span><span class="en">solid: HDMI bring-up failed or overheating; slow blink: no gamepad</span></td></tr><tr><td>PL_LED1</td><td><span class="zh">底板 D16</span><span class="en">Carrier D16</span></td><td>PL</td><td><span class="zh">常亮：HDMI 输出在工作；快闪：初始化失败</span><span class="en">solid: HDMI output running; fast blink: bring-up failed</span></td></tr><tr><td>PL_LED2</td><td><span class="zh">底板 C16</span><span class="en">Carrier C16</span></td><td>PL</td><td><span class="zh">手柄有键按下时亮</span><span class="en">lit while any pad button is held</span></td></tr><tr><td>PS_LED1 / 2</td><td>MIO35 / MIO26</td><td>Linux</td><td><span class="zh">SD 卡读写 / CPU 忙</span><span class="en">SD activity / CPU busy</span></td></tr><tr><td>PS_LED3 / 4</td><td>MIO31 / MIO41</td><td>Linux</td><td><span class="zh">内核崩溃（红）/ 心跳</span><span class="en">kernel panic (red) / heartbeat</span></td></tr></tbody></table>
+</div>
+<p class="zh">底板两颗 PL 按键：F16 打开游戏内菜单（等同 HOME），F15 切换快进。</p><p class="en">The two carrier PL keys: F16 opens the in-game menu (same as HOME), F15 toggles fast-forward.</p>
+</div></section>
+<section id="lessons" class="band"><div class="wrap">
+<h2><span class="zh">设计要点：真正决定成败的十件事</span><span class="en">Lessons: ten things that decided success</span></h2>
+<p class="zh">大部分时间花在了下面这些地方。左边是现象，右边是原因和做法。</p><p class="en">Most of the effort went here. Left: what happened. Right: why, and what fixed it.</p>
+<div class="lessons">
+<div class="lesson"><div><b><span class="zh">MiSTer 核心综合出 40 万个触发器，耗时 60 分钟</span><span class="en">The MiSTer core synthesised into 400k flip-flops in 60 minutes</span></b><span class="zh">远超器件容量。</span><span class="en">Far beyond the device.</span></div><div class="fix"><span class="zh">原核心的通用双口 RAM 在一个进程里写两个端口，Quartus 能推断、Vivado 不能，几块大 RAM 被拆成寄存器。改成“每口一个进程 + 共享变量”和 XPM 实例后，综合 4 分钟，查找表只用 8%。</span><span class="en">The core's generic dual-port RAMs write both ports from one process. Quartus infers RAM from that, Vivado doesn't, so the large RAMs became registers. Rewritten as one process per port with a shared variable, plus XPM instances: 4-minute synthesis and 8% of LUTs.</span></div></div>
+<div class="lesson"><div><b><span class="zh">HDMI 要从收发器直接发</span><span class="en">HDMI had to come straight from transceivers</span></b><span class="zh">子板没有发送芯片。</span><span class="en">The card has no transmitter chip.</span></div><div class="fix"><span class="zh">GTH 原始 20 位模式，742.5 Mb/s；第 4 路发 1111100000 当 TMDS 时钟。像素时钟由 GT 时钟倍频，保证严格同频。</span><span class="en">GTH raw 20-bit mode at 742.5 Mb/s; lane 4 sends 1111100000 as the TMDS clock. The pixel clock is multiplied from the GT clock so the two are frequency-locked.</span></div></div>
+<div class="lesson"><div><b><span class="zh">时钟芯片上电没有输出</span><span class="en">The clock chip has no output at power-on</span></b><span class="zh">没有参考时钟，GT 起不来。</span><span class="en">No reference clock, no GT.</span></div><div class="fix"><span class="zh">离线运行厂商驱动、记录 I2C 序列，做成 PL 里的命令 ROM，上电自动配置，遇到 NACK 会重试。</span><span class="en">Run the vendor driver offline, record its I2C sequence, and play it from a PL command ROM at power-on, retrying on NACK.</span></div></div>
+<div class="lesson"><div><b><span class="zh">GT 偶尔一路 CPLL 锁不上</span><span class="en">One GT CPLL occasionally failed to lock</span></b><span class="zh">画面出不来，手动复位就好。</span><span class="en">No picture until a manual reset.</span></div><div class="fix"><span class="zh">PL 看门狗：放开复位 200 ms 内发送端没就绪就再复位一次，次数记在寄存器里。</span><span class="en">A PL watchdog: if TX isn't ready 200 ms after reset release, reset again and count it in a register.</span></div></div>
+<div class="lesson"><div><b><span class="zh">没有显示器也要验证输出</span><span class="en">Proving the output without a monitor</span></b><span class="zh">不能只靠“看起来对”。</span><span class="en">Looking right isn't proof.</span></div><div class="fix"><span class="zh">HDMI 回环 + 接收端解码 + 逐帧校验和比对 + 截图，输出是否逐位正确有了客观判据。</span><span class="en">HDMI loopback, receive-side decoding, per-frame checksum comparison and capture give an objective bit-exact test.</span></div></div>
+<div class="lesson"><div><b><span class="zh">JTAG 启动 Linux 时 U-Boot 卡在串口初始化</span><span class="en">U-Boot hung initialising the UART when booted over JTAG</span></b><span class="zh"></span><span class="en"></span></div><div class="fix"><span class="zh">PMU 固件没有收到功耗管理配置对象，拒绝了串口的电源请求。必须先跑 FSBL；FSBL 没装比特流时，还要手动解除 PS-PL 隔离并释放 PL 复位，否则访问 PL 会把总线挂死。</span><span class="en">The PMU firmware had no power-management configuration object and refused the UART's power request. The FSBL must run first; when it hasn't loaded the bitstream, PS-PL isolation and PL reset must be released by hand or any PL access hangs the bus.</span></div></div>
+<div class="lesson"><div><b><span class="zh">USB 手柄识别不到</span><span class="en">The USB gamepad never enumerated</span></b><span class="zh">根集线器下面是空的。</span><span class="en">Nothing below the root hub.</span></div><div class="fix"><span class="zh">USB3320 的复位脚在 MIO44，没人去放开。设备树里给 dwc3 加 <code>reset-gpios</code>。</span><span class="en">The USB3320's reset is on MIO44 and nobody released it. Adding <code>reset-gpios</code> to the dwc3 node fixed it.</span></div></div>
+<div class="lesson"><div><b><span class="zh">把 ROM 写进保留内存时进程崩溃</span><span class="en">Writing the ROM into reserved memory crashed the program</span></b><span class="zh"></span><span class="en"></span></div><div class="fix"><span class="zh"><code>/dev/mem</code> 的 O_SYNC 映射是设备内存，不允许非对齐访问；glibc 的 memcpy 会做非对齐读写。改成 64 位对齐逐字写。</span><span class="en">An O_SYNC <code>/dev/mem</code> mapping is Device memory, where unaligned access faults, and glibc's memcpy does unaligned accesses. Aligned 64-bit word writes fixed it.</span></div></div>
+<div class="lesson"><div><b><span class="zh">拨码改到 SD 后 JTAG 调试乱了</span><span class="en">JTAG debugging broke once the DIP switch said SD</span></b><span class="zh">复位后跑的是卡上的旧系统。</span><span class="en">A reset ran the old system from the card.</span></div><div class="fix"><span class="zh">启动模式覆盖寄存器 0xFF5E0200 写 0x0100 强制 JTAG；也用它在不拨开关的情况下模拟 SD 启动做验证。</span><span class="en">Writing 0x0100 to the boot-mode override register 0xFF5E0200 forces JTAG; the same register simulates an SD boot for testing without touching the switch.</span></div></div>
+<div class="lesson"><div><b><span class="zh">Vivado 2024.2 随机崩溃</span><span class="en">Vivado 2024.2 crashed at random</span></b><span class="zh">多线程布线、时序分析、生成比特流时访问冲突。</span><span class="en">Access violations in multi-threaded routing, timing and bitgen.</span></div><div class="fix"><span class="zh">布线和生成比特流两步单线程，关掉实现阶段的自动报告；同时打开增量综合与实现，缩短改 RTL 后的重编时间。</span><span class="en">Route and bitgen run single-threaded and the implementation auto-reports are off; incremental synthesis and implementation keep rebuilds short.</span></div></div>
+</div></div></section>
+<section id="resources"><div class="wrap">
+<h2><span class="zh">资源与时序：九成以上的逻辑还空着</span><span class="en">Resources and timing: over 90% of the logic is still free</span></h2>
+<div class="two"><div><div class="bars" id="bars"></div>
+<p class="zh">时序全部满足：最差建立裕量 +1.886 ns，最差保持裕量 +0.004 ns，66469 个端点没有失败的路径。</p><p class="en">All timing is met: worst setup slack +1.886 ns, worst hold slack +0.004 ns, no failing paths among 66469 endpoints.</p>
+</div><div>
+<table class="stack"><thead><tr><th><span class="zh">部件</span><span class="en">Block</span></th><th><span class="zh">主要占用</span><span class="en">Main resources</span></th></tr></thead><tbody><tr><td><span class="zh">GBA 核心</span><span class="en">GBA core</span></td><td><span class="zh">大部分查找表；BRAM 用于 VRAM、IWRAM、调色板、OAM、ROM 缓存、BIOS</span><span class="en">most LUTs; BRAM for VRAM, IWRAM, palette, OAM, ROM cache and BIOS</span></td></tr><tr><td>WRAM</td><td><span class="zh">16 块 URAM</span><span class="en">16 URAM blocks</span></td></tr><tr><td><span class="zh">GBA 帧存</span><span class="en">GBA frame store</span></td><td><span class="zh">3 × 38400 × 18 位 BRAM，按奇偶分 4 个存储体</span><span class="en">3 × 38400 × 18-bit BRAM in 4 parity banks</span></td></tr><tr><td><span class="zh">缩放与平滑</span><span class="en">Scaler and smoothing</span></td><td><span class="zh">DSP 乘法器：坐标、权重和三通道混合</span><span class="en">DSP multipliers: coordinates, weights, three-channel blend</span></td></tr><tr><td><span class="zh">菜单帧存</span><span class="en">Menu framebuffer</span></td><td><span class="zh">640 × 360 × 8 位 BRAM</span><span class="en">640 × 360 × 8-bit BRAM</span></td></tr><tr><td><span class="zh">回环截图</span><span class="en">Loopback capture</span></td><td><span class="zh">3 × 38400 × 8 位 BRAM</span><span class="en">3 × 38400 × 8-bit BRAM</span></td></tr><tr><td><span class="zh">收发器与时钟</span><span class="en">Transceivers & clocks</span></td><td><span class="zh">4 个 GTHE4 通道、2 个 MMCM、SYSMON</span><span class="en">4 GTHE4 channels, 2 MMCMs, SYSMON</span></td></tr></tbody></table>
+</div></div></div></section>
+<section id="files" class="band"><div class="wrap">
+<h2><span class="zh">目录与构建</span><span class="en">Files and build</span></h2>
+<div class="two"><div class="xs">
+<table class="stack"><thead><tr><th><span class="zh">路径</span><span class="en">Path</span></th><th><span class="zh">内容</span><span class="en">Contents</span></th></tr></thead><tbody><tr><td><code>rtl/</code></td><td><span class="zh">顶层、GBA 外围、帧存、HDMI 编码与回环、I2C 初始化、board_io</span><span class="en">top level, GBA glue, frame stores, HDMI encode and loopback, I2C bring-up, board_io</span></td></tr><tr><td><code>core/</code></td><td><span class="zh">MiSTer GBA 核心 VHDL（3 个 RAM 文件为 Vivado 改写）</span><span class="en">MiSTer GBA core VHDL (3 RAM files rewritten for Vivado)</span></td></tr><tr><td><code>rtl_hdmi/</code></td><td><span class="zh">基于 hdl-util/hdmi 的数据岛与音频源文件</span><span class="en">data-island and audio sources based on hdl-util/hdmi</span></td></tr><tr><td><code>constraints/</code></td><td><span class="zh">管脚、时钟和异步时钟组</span><span class="en">pins, clocks, asynchronous clock groups</span></td></tr><tr><td><code>scripts/</code></td><td><span class="zh">build.tcl（建工程、综合实现、导出）、GT IP 配置</span><span class="en">build.tcl (project, synthesis, implementation, export), GT IP setup</span></td></tr><tr><td><code>linux/</code></td><td><span class="zh">设备树、内核配置片段、U-Boot / ATF / busybox 构建、initramfs、SD 启动脚本</span><span class="en">device tree, kernel config fragment, U-Boot / ATF / busybox builds, initramfs, SD boot script</span></td></tr><tr><td><code>sw/</code></td><td><span class="zh">gbactl、字库打包、Vitis 生成 FSBL / PMU 固件的脚本</span><span class="en">gbactl, font packing, Vitis scripts for FSBL / PMU firmware</span></td></tr><tr><td><code>tools/</code></td><td><span class="zh">XSCT 调试与启动、截图拼接、I2C 序列生成、串口记录</span><span class="en">XSCT debug and boot, capture stitching, I2C sequence generation, serial logging</span></td></tr><tr><td><code>docs/</code></td><td><span class="zh">本报告和生成它的脚本</span><span class="en">this report and the script that generates it</span></td></tr></tbody></table>
+</div><div>
+<pre>vivado -mode batch -source scripts/build.tcl -tclargs all
+bash linux/build_kernel.sh
+bash linux/build_boot.sh
+bash sw/gbactl/build.sh
+bash linux/mk_sdcard.sh
+xsct tools/zu15.tcl linux build/linux_out</pre>
+<p class="zh">第一行生成比特流和 XSA；中间几步在 WSL 里生成内核、引导程序、前端程序和 SD 卡内容；最后一行是开发时的 JTAG 启动。细节见 <code>README.md</code>。</p><p class="en">The first line builds the bitstream and XSA; the middle steps build the kernel, boot loaders, front end and SD card contents in WSL; the last is the JTAG boot used during development. See <code>README.md</code> for details.</p>
+</div></div></div></section>
+<footer><div class="wrap"><span class="zh">硬件：RK-XCZU15EG-F 开发板（XCZU15EG-FFVB1156-2-I）+ RK-FH1159 HDMI FMC 子板。工具：Vivado / Vitis 2024.2，linux-xlnx xilinx-v2024.2。GBA 核心：MiSTer GBA_MiSTer（GPL-2.0）；HDMI 数据岛：hdl-util/hdmi（MIT / Apache-2.0）；字体：GNU Unifont；8T49N241 / DP159 寄存器值：用 Xilinx HDMI 示例驱动算出（驱动源码不在本仓库）。</span><span class="en">Hardware: RK-XCZU15EG-F board (XCZU15EG-FFVB1156-2-I) with the RK-FH1159 HDMI FMC card. Tools: Vivado / Vitis 2024.2, linux-xlnx xilinx-v2024.2. GBA core: MiSTer GBA_MiSTer (GPL-2.0); HDMI data islands: hdl-util/hdmi (MIT / Apache-2.0); font: GNU Unifont; 8T49N241 / DP159 register values: computed with Xilinx's HDMI example driver (its source is not in this repository).</span></div></footer>
+<script>
+(function(){
+var root=document.documentElement;
+var titles={zh:"ZU15EG 硬件 GBA 架构报告",en:"Hardware GBA on the ZU15EG: architecture report"};
+function paint(){var th=root.getAttribute("data-theme");th=th==="light"||th==="dark"?th:"system";var lg=root.getAttribute("data-lang");
+document.querySelectorAll("[data-theme-choice]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-theme-choice")===th?"true":"false");});
+document.querySelectorAll("[data-lang-choice]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-lang-choice")===lg?"true":"false");});
+document.title=titles[lg];}
+document.querySelectorAll("[data-theme-choice]").forEach(function(b){b.addEventListener("click",function(){var c=b.getAttribute("data-theme-choice");
+if(c==="system"){root.removeAttribute("data-theme");try{localStorage.removeItem("page-theme");}catch(e){}}else{root.setAttribute("data-theme",c);try{localStorage.setItem("page-theme",c);}catch(e){}}paint();});});
+document.querySelectorAll("[data-lang-choice]").forEach(function(b){b.addEventListener("click",function(){var c=b.getAttribute("data-lang-choice");root.setAttribute("data-lang",c);root.lang=c==="zh"?"zh-CN":"en";try{localStorage.setItem("page-lang",c);}catch(e){}paint();});});
+document.querySelectorAll("table.stack").forEach(function(t){var hs=t.rows[0].cells;for(var i=1;i<t.rows.length;i++){var cs=t.rows[i].cells;for(var j=0;j<cs.length;j++){var h=hs[j];if(!h)continue;
+var z=h.querySelector(".zh"),e=h.querySelector(".en");cs[j].setAttribute("data-lzh",(z||h).textContent);cs[j].setAttribute("data-len",(e||h).textContent);}}});
+var util=[["查找表","LUTs",28156,341280],["触发器","Flip-flops",23276,682560],["Block RAM","Block RAM",238.5,744],["URAM","URAM",16,112],["DSP","DSP",40,3528],["GTH 通道","GTH channels",4,24]];
+document.getElementById("bars").innerHTML=util.map(function(u){var p=u[2]/u[3]*100;return '<div class="bar"><span><span class="zh">'+u[0]+'</span><span class="en">'+u[1]+'</span></span><div class="track"><div class="fill" style="width:'+Math.max(p,0.6).toFixed(2)+'%"></div></div><span class="v">'+p.toFixed(1)+'%</span></div>';}).join("");
+paint();
+})();
+</script>
+</body>
+</html>

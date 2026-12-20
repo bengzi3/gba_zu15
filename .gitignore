@@ -1,0 +1,10 @@
+build/
+*.gba
+*.sav
+*.bin
+.Xil/
+hs_err_pid*
+
+# Xilinx HDMI example driver: no open-source licence, copy it from Vitis (tools/idt_sim/README.md)
+tools/idt_sim/idt_8t49n24x.c
+tools/idt_sim/idt_8t49n24x.h

@@ -1,0 +1,78 @@
+// Two-pixels-per-clock DVI TMDS encoder. Output words: [9:0] = first pixel symbol,
+// [19:10] = second pixel symbol (GT sends LSB first).
+// Also computes per-channel Fletcher-style sums over every active pixel of a frame
+// (frame boundary = vsync leading edge) so the loopback receiver can be compared.
+module tmds_tx_2ppc (
+  input  logic        clk,
+  input  logic        rst,
+  input  logic        de,
+  input  logic        hs,
+  input  logic        vs,
+  input  logic [23:0] rgb0,   // {R,G,B}
+  input  logic [23:0] rgb1,
+  output logic [19:0] lane0,  // blue  + hs/vs
+  output logic [19:0] lane1,  // green
+  output logic [19:0] lane2,  // red
+  // per-frame sums (latched at vsync edge) : s1/s2 per channel, B,G,R
+  output logic [31:0] sum_s1 [3],
+  output logic [31:0] sum_s2 [3],
+  output logic [31:0] frame_cnt,
+  output logic        frame_tick  // toggles each latched frame
+);
+  import tmds_pkg::*;
+
+  logic signed [5:0] disp [3];
+  logic [7:0] c0 [3], c1 [3];
+  logic [15:0] e0 [3], e1 [3];
+
+  always_comb begin
+    c0[0] = rgb0[7:0];   c1[0] = rgb1[7:0];
+    c0[1] = rgb0[15:8];  c1[1] = rgb1[15:8];
+    c0[2] = rgb0[23:16]; c1[2] = rgb1[23:16];
+    for (int ch = 0; ch < 3; ch++) begin
+      e0[ch] = encode(c0[ch], ch == 0 ? hs : 1'b0, ch == 0 ? vs : 1'b0, de, disp[ch]);
+      e1[ch] = encode(c1[ch], ch == 0 ? hs : 1'b0, ch == 0 ? vs : 1'b0, de, e0[ch][15:10]);
+    end
+  end
+
+  always_ff @(posedge clk) begin
+    if (rst) begin
+      for (int ch = 0; ch < 3; ch++) disp[ch] <= '0;
+      lane0 <= '0; lane1 <= '0; lane2 <= '0;
+    end else begin
+      for (int ch = 0; ch < 3; ch++) disp[ch] <= de ? e1[ch][15:10] : 6'sd0;
+      lane0 <= {e1[0][9:0], e0[0][9:0]};
+      lane1 <= {e1[1][9:0], e0[1][9:0]};
+      lane2 <= {e1[2][9:0], e0[2][9:0]};
+    end
+  end
+
+  // checksums
+  logic [31:0] a1 [3], a2 [3];
+  logic vs_d;
+  always_ff @(posedge clk) begin
+    if (rst) begin
+      vs_d <= 1'b0;
+      frame_cnt <= '0;
+      frame_tick <= 1'b0;
+      for (int ch = 0; ch < 3; ch++) begin a1[ch] <= '0; a2[ch] <= '0; end
+    end else begin
+      vs_d <= vs;
+      if (vs && !vs_d) begin
+        for (int ch = 0; ch < 3; ch++) begin
+          sum_s1[ch] <= a1[ch];
+          sum_s2[ch] <= a2[ch];
+          a1[ch] <= '0;
+          a2[ch] <= '0;
+        end
+        frame_cnt  <= frame_cnt + 1'b1;
+        frame_tick <= ~frame_tick;
+      end else if (de) begin
+        for (int ch = 0; ch < 3; ch++) begin
+          a1[ch] <= a1[ch] + c0[ch] + c1[ch];
+          a2[ch] <= a2[ch] + (a1[ch] + c0[ch]) + (a1[ch] + c0[ch] + c1[ch]);
+        end
+      end
+    end
+  end
+endmodule

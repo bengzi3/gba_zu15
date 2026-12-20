@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * RIGUKE RK-XCZU15EG-F (core board + carrier) for the GBA console.
+ * MIO muxing is done by psu_init/FSBL, so no pinctrl here.
+ */
+/dts-v1/;
+
+#include "zynqmp.dtsi"
+#include "zynqmp-clk-ccf.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/phy/phy.h>
+
+/ {
+	model = "RK-XCZU15EG-F GBA";
+	compatible = "riguke,rk-xczu15eg-f", "xlnx,zynqmp";
+
+	aliases {
+		ethernet0 = &gem3;
+		mmc0 = &sdhci1;
+		serial0 = &uart0;
+		usb0 = &usb0;
+		rtc0 = &rtc;
+	};
+
+	chosen {
+		bootargs = "earlycon console=ttyPS0,115200 clk_ignore_unused rdinit=/init";
+		stdout-path = "serial0:115200n8";
+	};
+
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x0 0x0 0x7ff00000>, <0x00000008 0x00000000 0x0 0x80000000>;
+	};
+
+	/* PS LEDs on MIO (active high). The PL LEDs and the fan are driven by the PL (rtl/board_io.sv). */
+	leds {
+		compatible = "gpio-leds";
+		led-sd {
+			label = "ps_led1:green:sd";
+			gpios = <&gpio 35 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "mmc0";
+		};
+		led-cpu {
+			label = "ps_led2:green:cpu";
+			gpios = <&gpio 26 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "activity";
+		};
+		led-panic {
+			label = "ps_led3:red:panic";
+			gpios = <&gpio 31 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "panic";
+		};
+		led-heartbeat {
+			label = "ps_led4:green:heartbeat";
+			gpios = <&gpio 41 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+		/* GBA cartridge ROM image, read by the PL through S_AXI_HP0 */
+		gba_rom: gba-rom@60000000 {
+			reg = <0x0 0x60000000 0x0 0x02000000>;
+			no-map;
+		};
+	};
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&gem3 {
+	status = "okay";
+	phy-mode = "rgmii-id";
+};
+
+/* eMMC holds the vendor factory image: leave it alone */
+&sdhci0 {
+	status = "disabled";
+};
+
+/* SD card */
+&sdhci1 {
+	status = "okay";
+	no-1-8-v;
+	disable-wp;
+	xlnx,mio-bank = <1>;
+};
+
+/* ULPI USB3320 + GL3523 hub. USB2 only (no PS-GTR) is enough for game pads. */
+&usb0 {
+	status = "okay";
+	/* USB3320 ULPI PHY reset on MIO44 (active low), toggled by dwc3-xilinx */
+	reset-gpios = <&gpio 44 GPIO_ACTIVE_LOW>;
+};
+
+&gpio {
+	status = "okay";
+};
+
+&dwc3_0 {
+	status = "okay";
+	dr_mode = "host";
+	maximum-speed = "high-speed";
+	snps,dis_u2_susphy_quirk;
+	snps,dis_u3_susphy_quirk;
+};
+
+&rtc {
+	status = "okay";
+};
+
+&watchdog0 {
+	status = "disabled";
+};
